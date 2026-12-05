@@ -44,3 +44,30 @@ jobs:
         run: bash scripts/check.sh
       - name: Which laws K-CUT-LOSS uses
         run: bash scripts/minimal-laws.sh
+  ci-gate:
+    # The Branch-Floor ruleset requires a status check whose context is exactly
+    # `CI/gate`.  This aggregator succeeds only when every job it needs
+    # succeeded; failure, cancelled, skipped and missing all fail it.
+    name: "CI/gate"
+    needs: [proofs]
+    if: always()
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every needed job to have succeeded
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          REQUIRED_JOBS: proofs
+        run: |
+          set -euo pipefail
+          status=0
+          for job in $REQUIRED_JOBS; do
+            result=$(printf '%s' "$NEEDS_JSON" | jq -r --arg j "$job" '.[$j].result // "missing"')
+            echo "$job: $result"
+            if [ "$result" != "success" ]; then
+              echo "::error::required job '$job' finished '$result', not 'success'"
+              status=1
+            fi
+          done
+          exit "$status"
