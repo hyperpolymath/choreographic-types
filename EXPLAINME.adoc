@@ -122,7 +122,7 @@ file's original declarations were shown unsatisfiable as typed
 Every PROVEN line in PROOF-STATUS is checked by `.github/workflows/proofs.yml`
 running `scripts/check.sh` in a digest-pinned Debian 13 container with the
 distribution's Agda 2.6.4.3 and standard library 2.1, under
-`--safe --without-K --no-libraries --ignore-interfaces --double-check
+`--safe --without-K --cubical-compatible --no-libraries --ignore-interfaces --double-check
 -W error`. The four `tests/reject/` fixtures must each fail at their
 `invalid` declaration, so the side-conditions are seen to be load-bearing.
 The documentation integrity check (`scripts/check-repository.mjs`) is

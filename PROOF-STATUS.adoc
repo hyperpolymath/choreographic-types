@@ -420,10 +420,14 @@ proof irrelevance nor choice.
   link exists or is claimed. Every MaxPlus discharge above (K-6, W-6, A-2)
   inherits that obligation: the Lean theorem is provenance, never an import.
 * *Sibling pins.* resource-algebra at
-  `b2c9f1f6bc7ed7cc83c7573014cdf88d49d2a881`, epistemic-types at
+  `e0a91ad4095b2eb6263a3bb7923df010452fd2f1` (re-pinned from `b2c9f1f6`, whose
+  modules lack `--cubical-compatible` in their pragmas, so no module here could
+  carry the flag in its own pragma), epistemic-types at
   `6ce8c74e8a91e5021cb0c1fb4fc805bdff837178`, echo-types at
   `ebde9ac4e1a9f115b441c642c82aced1316c5983` (`scripts/fetch-siblings.sh`,
-  full SHAs verified after checkout). Correction to the 2026-10-12 entry: the
+  full SHAs verified after checkout). All 22 modules under `src/` carry `--safe --without-K
+  --cubical-compatible` in their own pragmas; the gate also passes the flag on
+  the command line. Correction to the 2026-10-12 entry: the
   `proofs.yml` that merged with #23 never ran on GitHub — all eight runs
   ended in `startup_failure` with no jobs, because its `actions/checkout@v6.0.3`
   is a tag ref and this repository's Actions policy requires SHA pinning. The

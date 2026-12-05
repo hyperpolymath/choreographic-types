@@ -6,4 +6,4 @@ include: src
 -- workflow and no library descriptors are registered.  Only
 -- Choreographic.Base.EchoAdditive needs agda-stdlib (through echo-types);
 -- everything reachable from Choreographic.All is builtins-only.
-flags: --safe --without-K
+flags: --safe --without-K --cubical-compatible
