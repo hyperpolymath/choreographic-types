@@ -100,8 +100,8 @@ local integration) remain.
 
 == K-CUT-LOSS transport along morphisms (KCutTransport.agda)
 
-Owner ruling 12a (2026-11-19). resource-algebra's `Morphism.agda` (pinned
-`7ab9840`, resource-algebra#3) gives strict maps `Hom` (preserve 𝟘, 𝟙, ⊕, ⊗)
+Owner ruling 12a (2026-11-19). resource-algebra's `Morphism.agda` (added at
+`7ab9840`, resource-algebra#3; now pinned at `e0a91ad`, which contains it) gives strict maps `Hom` (preserve 𝟘, 𝟙, ⊕, ⊗)
 and lax maps `LaxHom` (preserve 𝟙 and ⊕ exactly; `h (a ⊗ b) ≼ h a ⊗ h b`).
 A grade map f carries a choreography graded in A to the same choreography
 graded in B (`gmap`), its cuts (`cmap`) and its local types (`lmap`).
@@ -447,8 +447,9 @@ proof irrelevance nor choice.
   link exists or is claimed. Every MaxPlus discharge above (K-6, W-6, A-2, KM-6)
   inherits that obligation: the Lean theorem is provenance, never an import.
 * *Sibling pins.* resource-algebra at
-  `7ab98404fc2f6540f239f8fbd09222b659ba8d4f` (since KM, 2026-11-19, for
-  `Morphism.agda`; previously `b2c9f1f6`; resource-algebra#60 unmerged), epistemic-types at
+  `e0a91ad4095b2eb6263a3bb7923df010452fd2f1` (since 2026-12-05, previously
+  `f211fc1406d345fa6e972bcfc960c0acd57df1cd` and `b2c9f1f6`; the same commit autoformal-fidelity pins;
+  it contains `Morphism.agda` from `7ab9840`, which KM needs), epistemic-types at
   `6ce8c74e8a91e5021cb0c1fb4fc805bdff837178`, echo-types at
   `ebde9ac4e1a9f115b441c642c82aced1316c5983` (`scripts/fetch-siblings.sh`,
   full SHAs verified after checkout). Correction to the 2026-10-12 entry: the
