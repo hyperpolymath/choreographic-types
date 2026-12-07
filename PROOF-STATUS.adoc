@@ -12,10 +12,23 @@ echo-types with `agda-stdlib=2.1-4`. The gate is
 `.github/workflows/proofs.yml` running `scripts/check.sh` and
 `scripts/minimal-laws.sh`; see "The gate" at the end.
 
-Grades (standards PROOF-POLICY §8): every theorem here is `ungraded`. The
-gate runs the §2.1 invocation, but no per-theorem PWG-3 receipt (Agda
-version, standard-library pin, flags, import cone, commit) is recorded, and
-no Rocq or Lean leg exists. A 2026-11-09 statement-level audit annotated
+Grades (standards PROOF-POLICY §8): the proof receipt
+`verification/receipts/choreographic-types-proofs_praxis.deed` records source
+commit `d570940` and Agda proofs run
+https://github.com/hyperpolymath/choreographic-types/actions/runs/47520261833[47520261833]
+(the proofs job, Agda 2.6.4.3). Its import cone is 170 modules: this
+repository, resource-algebra at `e0a91ad`, epistemic-types at `6ce8c74`,
+echo-types at `ebde9ac`, agda-stdlib at v2.1 (`97bc55e`, which Debian
+`agda-stdlib=2.1-4` matches byte for byte) and the modules supplied with Agda.
+Its trusted base is the four `Agda.Primitive` postulates. Census of the 75
+ledger rows: 61 rows labelled PROVEN are `PWG-3` (each claim is graded on its
+PROVEN terms; a TESTED half is not part of it), and 14 are `ungraded`: B-5
+(OPEN) and the 13 rows labelled TESTED only (K-4, K-7, W-7, KM-7, KM-8, A-3,
+A-7, A-8, E-4, P-1, P-2, P-3, PR-2). No row reaches `PWG-2ii`: no Rocq or Lean
+leg exists. The standards reader (`deed_lint.js --proof-receipt-json`) derives
+these grades from the receipt, and the standards `check-proof-receipt.sh` checks the
+manifests against the named commits. This repository has no Rust code, so
+Creusot (with Pearlite contracts) and Verus do not apply. A 2026-11-09 statement-level audit annotated
 rows W-2, W-3, W-5, T-5, A-2, A-7 and the WC section where the Agda states
 less than the row text did; those annotations are inline.
 
