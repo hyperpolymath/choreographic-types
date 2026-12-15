@@ -14,10 +14,10 @@ echo-types with `agda-stdlib=2.1-4`. The gate is
 
 Grades (standards PROOF-POLICY §8): the proof receipt
 `verification/receipts/choreographic-types-proofs_praxis.deed` records source
-commit `f1ac4ad` and Agda proofs run
-https://github.com/hyperpolymath/choreographic-types/actions/runs/49500827791[49500827791]
+commit `b4924bd` and Agda proofs run
+https://github.com/hyperpolymath/choreographic-types/actions/runs/49568511000[49568511000]
 (the proofs job, Agda 2.6.4.3). Its import cone is 171 modules: this
-repository, resource-algebra at `e0a91ad`, epistemic-types at `6ce8c74`,
+repository, resource-algebra at `e0a91ad`, epistemic-types at `7494ff5`,
 echo-types at `ebde9ac`, agda-stdlib at v2.1 (`97bc55e`, which Debian
 `agda-stdlib=2.1-4` matches byte for byte) and the modules supplied with Agda.
 Its trusted base is the four `Agda.Primitive` postulates. Census of the 81
