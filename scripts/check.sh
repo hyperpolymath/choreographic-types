@@ -7,9 +7,11 @@
 # passed as explicit -i paths under --no-libraries, so no library resolution
 # happens and nothing outside the pins is ever read.  Every check runs with
 # --ignore-interfaces (no stale .agdai can stand in for a proof), --double-check
-# (the kernel re-verifies every term) and -W error (a warning is a failure;
-# UnsupportedIndexedMatch is silenced because agda-stdlib emits it under
-# --without-K and its .agda-lib flags are not read under --no-libraries).
+# (the kernel re-verifies every term) and -W error (a warning is a failure).
+# The core roots and the rejections run with no warning silenced.  Only the
+# echo-additive leg silences UnsupportedIndexedMatch, because agda-stdlib
+# emits it under --without-K and its .agda-lib flags are not read under
+# --no-libraries.
 # Ledger E-4.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
@@ -59,7 +61,7 @@ fi
 echo 'PASS: trusted base (no postulates under src/ or tests/; one block in the application target)'
 
 flags=(--safe --without-K --cubical-compatible --no-libraries --ignore-interfaces --double-check
-       -W error -W noUnsupportedIndexedMatch
+       -W error
          -i src -i tests -i "$ra" -i "$et")
 
 # 1. The keystone development: builtins only, no standard library anywhere.
@@ -70,7 +72,7 @@ echo 'PASS: whole-world obstruction and residue/query boundary controls'
 
 # 2. The echo-additive instance: imports echo-types' own Grade.agda, which
 #    needs agda-stdlib, so it is a separate root rather than part of All.
-"$prover" "${flags[@]}" -i "$echo_src" -i "$stdlib" src/Choreographic/Base/EchoAdditive.agda
+"$prover" "${flags[@]}" -W noUnsupportedIndexedMatch -i "$echo_src" -i "$stdlib" src/Choreographic/Base/EchoAdditive.agda
 echo 'PASS: echo-additive instance (Choreographic.Base.EchoAdditive, echo-types imported)'
 
 # 3. Expected rejections: each fixture must fail AT its `invalid` declaration
