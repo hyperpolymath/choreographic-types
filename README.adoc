@@ -48,7 +48,10 @@ K-CUT-LOSS::
   (certified by `scripts/minimal-laws.sh`). It holds asynchronously too,
   with messages in flight, the sender paying at send and the receiver at
   receipt, from the same two laws (`src/Choreographic/Async.agda`,
-  `akcut-loss`). Recursion and full merge remain OPEN. See link:PROOF-STATUS.adoc[].
+  `akcut-loss`). Each channel's in-flight messages form a FIFO queue, every
+  receive has its send, and with every queue empty the statement is the
+  synchronous one (`src/Choreographic/AsyncQueue.agda`). Recursion and full
+  merge remain OPEN. See link:PROOF-STATUS.adoc[].
 K-CUT-WARRANT::
   Warrant transport commutes with projection only as a *bound*, and only under
   a `SoundWarrant` side-condition.
