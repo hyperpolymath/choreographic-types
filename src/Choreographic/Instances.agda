@@ -430,3 +430,85 @@ module _ where
   -- Ledger KM-7.
   peak-broker-target : GM.grade↾ 1 (gmap W.G) ≡ val 8
   peak-broker-target = refl
+
+----------------------------------------------------------------------
+-- Queues as data (I3b), at the three instances.
+import Choreographic.AsyncQueue
+module QL = Choreographic.AsyncQueue Loss
+module QM = Choreographic.AsyncQueue MaxPlus
+module QH = Choreographic.AsyncQueue HWM
+
+-- Ledger Y-9.
+fifo-Loss    = QL.fifo
+-- Ledger Y-9.
+fifo-MaxPlus = QM.fifo
+-- Ledger Y-9.
+fifo-HWM     = QH.fifo
+
+-- Ledger Y-10.
+channel-split-Loss    = QL.channel-split
+-- Ledger Y-10.
+channel-split-MaxPlus = QM.channel-split
+-- Ledger Y-10.
+channel-split-HWM     = QH.channel-split
+
+-- Ledger Y-11.
+noqueue-grade-Loss    = QL.noqueue-grade
+-- Ledger Y-11.
+noqueue-grade-MaxPlus = QM.noqueue-grade
+-- Ledger Y-11.
+noqueue-grade-HWM     = QH.noqueue-grade
+
+-- The charging rule is forced, with a concrete grade ≢ 𝟙 in each algebra.
+module _ where
+  open import ResourceAlgebra.Instances.HWM using (peak)
+
+  hwm1≢𝟙 : hwm 1 0 z≤n ≢ hwm 0 0 z≤n
+  hwm1≢𝟙 e with cong peak e
+  ... | ()
+
+  module CL = QL.ChargeForced (fin 1)        (λ ())
+  module CM = QM.ChargeForced (val 1)        (λ ())
+  module CH = QH.ChargeForced (hwm 1 0 z≤n)  hwm1≢𝟙
+
+  -- Ledger Y-12.
+  at-send-breaks-Loss    = CL.at-send-breaks
+  -- Ledger Y-12.
+  at-send-breaks-MaxPlus = CM.at-send-breaks
+  -- Ledger Y-12.
+  at-send-breaks-HWM     = CH.at-send-breaks
+  -- Ledger Y-12.
+  at-receipt-breaks-Loss    = CL.at-receipt-breaks
+  -- Ledger Y-12.
+  at-receipt-breaks-MaxPlus = CM.at-receipt-breaks
+  -- Ledger Y-12.
+  at-receipt-breaks-HWM     = CH.at-receipt-breaks
+
+-- A queue, computed (TESTED by evaluation).  In 0 → 1 : 1 . 2 → 1 : 5 .
+-- 0 → 1 : 2, with the first two delivered and the last in flight, channel
+-- (0, 1) has received val 1 and queues val 2; channel (2, 1) is drained.
+module QueueWitness where
+  open import Choreographic.Global MaxPlus
+  open import Choreographic.Async  MaxPlus
+  open QM using (Run; stop; dlv-msg; flt-msg; log; sent; received; queue; dlv; flt; _∷_; []; _×_)
+
+  G : Global
+  G = msg 0 1 (val 1) (msg 2 1 (val 5) (msg 0 1 (val 2) end))
+
+  κ : ACut G
+  κ = dlv-msg (dlv-msg (flt-msg stop))
+
+  π : Run κ
+  π = dlv-msg (dlv-msg (flt-msg stop))
+
+  -- Ledger Y-10.
+  channel-01 : log 0 1 π ≡ dlv (val 1) ∷ flt (val 2) ∷ []
+  channel-01 = refl
+
+  -- Ledger Y-10.
+  queue-01 : (received (log 0 1 π) ≡ val 1 ∷ []) × (queue (log 0 1 π) ≡ val 2 ∷ [])
+  queue-01 = refl , refl
+
+  -- Ledger Y-10.
+  queue-21 : (sent (log 2 1 π) ≡ val 5 ∷ []) × (queue (log 2 1 π) ≡ [])
+  queue-21 = refl , refl
