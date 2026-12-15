@@ -2,7 +2,24 @@
 = Plan: clearing `UnsupportedIndexedMatch` (2026-12-15)
 :revdate: 2026-12-15
 
-Status: *plan only*. No source change is proposed here. The owner chose
+Progress (2026-12-15, batch 1): 11 of the 22 home groups are cleared with no
+signature change: Party, KCut (2), KCutTransport, Bound, AsyncBound (2), Async
+(2), AsyncQueue (`quiet-log`, `fifo`, `settled-noqueue`). Two techniques
+were used:
+
+* *Dot patterns* where only one indexed family is matched.
+* *Inversion through a node function* (`EachAt`/`each-inv`,
+  `CausalAt`/`causal-inv`, `AConsistentAt`/`aconsistent-inv`,
+  `SettledAt`/`settled-inv`) where several families share one index. It
+  matches only the proof, at a variable index.
+
+Left (11): AsyncKnowledge (6), Independent2 (2), Instances.ack, Transport's
+`↾ₗ-injective` and AsyncQueue's `not-a-cut`. All of them match at a
+*concrete* constructor index or compare two cuts of one type, and need a
+different technique: a retraction for `↾ₗ-injective`, and functions on the
+index for the rest.
+
+Original status: *plan only*. No source change is proposed here. The owner chose
 "plan first, decide later". The request came from typed-wasm: make the gate
 pass under `-W error` without silencing this warning.
 

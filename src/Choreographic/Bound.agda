@@ -42,11 +42,26 @@ each-of h end                   = end
 each-of h (msg s r g G)         = msg (h g) (each-of h G)
 each-of h (choice s r g G₁ G₂)  = choice (h g) (each-of h G₁) (each-of h G₂)
 
+-- What an Each proof holds at a node, by recursion on the type.  Inverting
+-- through it matches only the proof, at a variable index, so no constructor
+-- injectivity is needed (no UnsupportedIndexedMatch under
+-- --cubical-compatible).
+EachAt : (Grade → Set) → Global → Set
+EachAt P end                  = ⊤
+EachAt P (msg _ _ g G)        = Σ (P g) (λ _ → Each P G)
+EachAt P (choice _ _ g G₁ G₂) = Σ (P g) (λ _ → Σ (Each P G₁) (λ _ → Each P G₂))
+
+each-inv : ∀ {P G} → Each P G → EachAt P G
+each-inv end              = tt
+each-inv (msg h e)        = h , e
+each-inv (choice h e₁ e₂) = h , e₁ , e₂
+
 -- Preserve a predicate on interaction grades when truncating at any cut.
 each-cut : ∀ {P G} → Each P G → (c : Cut G) → Each P (G ↾ c)
-each-cut e               stop                = end
-each-cut (msg h e)       (cont-msg c)        = msg h (each-cut e c)
-each-cut (choice h e₁ e₂) (cont-choice c₁ c₂) = choice h (each-cut e₁ c₁) (each-cut e₂ c₂)
+each-cut e stop                = end
+each-cut e (cont-msg c)        = msg (fst (each-inv e)) (each-cut (snd (each-inv e)) c)
+each-cut e (cont-choice c₁ c₂) =
+  choice (fst (each-inv e)) (each-cut (fst (snd (each-inv e))) c₁) (each-cut (snd (snd (each-inv e))) c₂)
 
 ≡-≼ : ∀ {a b c} → a ≡ b → b ≼ c → a ≼ c
 ≡-≼ refl q = q
