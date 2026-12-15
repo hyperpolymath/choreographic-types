@@ -358,7 +358,7 @@ module Acknowledgement (R : ResourceAlgebra) (a b : ResourceAlgebra.Grade R) whe
   open import Choreographic.Local          R
   open import Choreographic.Async          R
   open import Choreographic.AsyncKnowledge R
-  open import Choreographic.Transport      R using (send-inj)
+  open import Choreographic.Projection     R using (proj-msg; cutproj-msg)
 
   G : Global
   G = msg 0 1 a (msg 1 0 b end)
@@ -374,18 +374,62 @@ module Acknowledgement (R : ResourceAlgebra) (a b : ResourceAlgebra.Grade R) whe
   unreceived   = world (flt-msg stop)           (flt-msg stop refl)           (λ _ → flt-msg stop)
 
   private
-    recv≢end : ∀ {q g L} → recv q g L ≢ end
-    recv≢end ()
-
     -- Every world 0 cannot tell from `acknowledged` has the first message
-    -- delivered.  A world where it is in flight but the reply was sent
-    -- breaks causality: the reply's sender, 1, is not quiet.
+    -- delivered.  0's view there is a send followed by a receive.  A world
+    -- with the first message in flight shows 0 that receive only if the
+    -- reply was sent, and then its sender, 1, is not quiet: not causal.
+    -- Stated for any protocol of this shape, and proved by matching one cut
+    -- at a time at a variable index (no constructor injectivity, so no
+    -- UnsupportedIndexedMatch under --cubical-compatible).
+    SendRecv : Local → Set
+    SendRecv (send _ _ L)     = RecvHead L
+    SendRecv end              = ⊥
+    SendRecv (recv _ _ _)     = ⊥
+    SendRecv (select _ _ _ _) = ⊥
+    SendRecv (branch _ _ _ _) = ⊥
+
+    Reply Shape : Global → Set
+    Reply end                  = ⊥
+    Reply (msg x y _ _)        = Σ (1 ≡ x) (λ _ → 0 ≡ y)
+    Reply (choice _ _ _ _ _)   = ⊥
+    Shape end                  = ⊥
+    Shape (msg x y _ G')       = Σ (0 ≡ x) (λ _ → Σ (1 ≡ y) (λ _ → Reply G'))
+    Shape (choice _ _ _ _ _)   = ⊥
+
+    flt-sendrecv : ∀ {x y g L} (ρ : Role 0 x y) (k : LCut L) → 0 ≡ x
+                 → SendRecv (proj-msg ρ g L ↾ₗ fltproj-msg ρ k) → RecvHead (L ↾ₗ k)
+    flt-sendrecv (sender _)      k _ h = h
+    flt-sendrecv (receiver ne _) k e _ = ⊥-elim (ne e)
+    flt-sendrecv (outside ne _)  k e _ = ⊥-elim (ne e)
+
+    -- The reply's sender has acted once 0's view shows the reply.
+    sender-acted : ∀ {x y g L} (ρ : Role 1 x y) (k : LCut L) → 1 ≡ x → cutproj-msg {g = g} ρ k ≢ stop
+    sender-acted (sender _)      k _ ()
+    sender-acted (receiver ne _) k e _ = ne e
+    sender-acted (outside ne _)  k e _ = ne e
+
+    sender-acted-flt : ∀ {x y g L} (ρ : Role 1 x y) (k : LCut L) → 1 ≡ x → fltproj-msg {g = g} ρ k ≢ stop
+    sender-acted-flt (sender _)      k _ ()
+    sender-acted-flt (receiver ne _) k e _ = ne e
+    sender-acted-flt (outside ne _)  k e _ = ne e
+
+    no-reply : ∀ {G'} (c : ACut G') → Reply G' → acutproj 1 c ≡ stop → ¬ RecvHead (aview 0 G' c)
+    no-reply stop                    _       _ ()
+    no-reply (dlv-msg c)             (e , _) q _ = sender-acted (role 1 _ _) (acutproj 1 c) e q
+    no-reply (flt-msg c)             (e , _) q _ = sender-acted-flt (role 1 _ _) (acutproj 1 c) e q
+    no-reply (dlv-choice _ _)        ()
+    no-reply (flt-choice _ _)        ()
+
+    ack-gen : ∀ {G'} (κ : ACut G') → Causal κ → Shape G' → SendRecv (aview 0 G' κ) → DeliveredAt κ
+    ack-gen stop             _ _ ()
+    ack-gen (dlv-msg _)      _ _ _ = tt
+    ack-gen (flt-msg c)      a (e₀ , e₁ , r) h =
+      no-reply c r (quiet-at c (snd (causal-inv a)) e₁) (flt-sendrecv (role 0 _ _) (acutproj 0 c) e₀ h)
+    ack-gen (dlv-choice _ _) _ ()
+    ack-gen (flt-choice _ _) _ ()
+
     ack : (κ : ACut G) → Causal κ → aview 0 G (acut acknowledged) ≡ aview 0 G κ → Delivered κ
-    ack (dlv-msg _)           _              _ = tt
-    ack stop                  _              ()
-    ack (flt-msg stop)        _              e = recv≢end (send-inj e)
-    ack (flt-msg (flt-msg _)) _              e = recv≢end (send-inj e)
-    ack (flt-msg (dlv-msg _)) (flt-msg _ ()) _
+    ack κ a e = ack-gen κ a (refl , refl , refl , refl) (subst SendRecv e tt)
 
   -- Ledger Y-8.
   reply-gives-knowledge : AKnows 0 acknowledged (λ w' → Delivered (acut w'))

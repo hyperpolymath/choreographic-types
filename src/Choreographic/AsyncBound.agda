@@ -24,7 +24,7 @@ open import Choreographic.Party
 open import Choreographic.Global         R
 open import Choreographic.Async          R
 open import Choreographic.AsyncKnowledge R using (module AFrame)
-open import Choreographic.Bound          R ord using (Each; msg; choice; each-cut; grade↾-≼; grade-≼↾; ≡-≼)
+open import Choreographic.Bound          R ord using (Each; msg; choice; each-inv; each-cut; grade↾-≼; grade-≼↾; ≡-≼)
 open ResourceAlgebra R
 open IsOrdered ord
 
@@ -42,27 +42,27 @@ atₐ-≼ (outside _ _)      _ = ≼-refl 𝟙
 
 -- Ledger Y-7.
 grade↾ₐ-≼ : ∀ p {G} → Each (𝟙 ≼_) G → (κ : ACut G) → grade↾ₐ p G κ ≼ grade↾ p (G ↾ complete κ)
-grade↾ₐ-≼ p _                                          stop               = ≼-refl 𝟙
-grade↾ₐ-≼ p {msg s r g G}        (msg u e)             (dlv-msg c)        =
-  ⊗-mono (≼-refl (at (role p s r) g)) (grade↾ₐ-≼ p e c)
-grade↾ₐ-≼ p {msg s r g G}        (msg u e)             (flt-msg c)        =
-  ⊗-mono (atₐ-≼ (role p s r) u) (grade↾ₐ-≼ p e c)
-grade↾ₐ-≼ p {choice s r g G₁ G₂} (choice u e₁ e₂)     (dlv-choice c₁ c₂) =
-  ⊗-mono (≼-refl (at (role p s r) g)) (⊕-mono (grade↾ₐ-≼ p e₁ c₁) (grade↾ₐ-≼ p e₂ c₂))
-grade↾ₐ-≼ p {choice s r g G₁ G₂} (choice u e₁ e₂)     (flt-choice c₁ c₂) =
-  ⊗-mono (atₐ-≼ (role p s r) u) (⊕-mono (grade↾ₐ-≼ p e₁ c₁) (grade↾ₐ-≼ p e₂ c₂))
+grade↾ₐ-≼ p     e stop               = ≼-refl 𝟙
+grade↾ₐ-≼ p {msg s r g G}        e (dlv-msg c)        =
+  ⊗-mono (≼-refl (at (role p s r) g)) (grade↾ₐ-≼ p (snd (each-inv e)) c)
+grade↾ₐ-≼ p {msg s r g G}        e (flt-msg c)        =
+  ⊗-mono (atₐ-≼ (role p s r) (fst (each-inv e))) (grade↾ₐ-≼ p (snd (each-inv e)) c)
+grade↾ₐ-≼ p {choice s r g G₁ G₂} e (dlv-choice c₁ c₂) =
+  ⊗-mono (≼-refl (at (role p s r) g)) (⊕-mono (grade↾ₐ-≼ p (fst (snd (each-inv e))) c₁) (grade↾ₐ-≼ p (snd (snd (each-inv e))) c₂))
+grade↾ₐ-≼ p {choice s r g G₁ G₂} e (flt-choice c₁ c₂) =
+  ⊗-mono (atₐ-≼ (role p s r) (fst (each-inv e))) (⊕-mono (grade↾ₐ-≼ p (fst (snd (each-inv e))) c₁) (grade↾ₐ-≼ p (snd (snd (each-inv e))) c₂))
 
 -- Ledger Y-7.
 ≼-grade↾ₐ : ∀ p {G} → Each (_≼ 𝟙) G → (κ : ACut G) → grade↾ p (G ↾ complete κ) ≼ grade↾ₐ p G κ
-≼-grade↾ₐ p _                                          stop               = ≼-refl 𝟙
-≼-grade↾ₐ p {msg s r g G}        (msg u e)             (dlv-msg c)        =
-  ⊗-mono (≼-refl (at (role p s r) g)) (≼-grade↾ₐ p e c)
-≼-grade↾ₐ p {msg s r g G}        (msg u e)             (flt-msg c)        =
-  ⊗-mono (≼-atₐ (role p s r) u) (≼-grade↾ₐ p e c)
-≼-grade↾ₐ p {choice s r g G₁ G₂} (choice u e₁ e₂)     (dlv-choice c₁ c₂) =
-  ⊗-mono (≼-refl (at (role p s r) g)) (⊕-mono (≼-grade↾ₐ p e₁ c₁) (≼-grade↾ₐ p e₂ c₂))
-≼-grade↾ₐ p {choice s r g G₁ G₂} (choice u e₁ e₂)     (flt-choice c₁ c₂) =
-  ⊗-mono (≼-atₐ (role p s r) u) (⊕-mono (≼-grade↾ₐ p e₁ c₁) (≼-grade↾ₐ p e₂ c₂))
+≼-grade↾ₐ p     e stop               = ≼-refl 𝟙
+≼-grade↾ₐ p {msg s r g G}        e (dlv-msg c)        =
+  ⊗-mono (≼-refl (at (role p s r) g)) (≼-grade↾ₐ p (snd (each-inv e)) c)
+≼-grade↾ₐ p {msg s r g G}        e (flt-msg c)        =
+  ⊗-mono (≼-atₐ (role p s r) (fst (each-inv e))) (≼-grade↾ₐ p (snd (each-inv e)) c)
+≼-grade↾ₐ p {choice s r g G₁ G₂} e (dlv-choice c₁ c₂) =
+  ⊗-mono (≼-refl (at (role p s r) g)) (⊕-mono (≼-grade↾ₐ p (fst (snd (each-inv e))) c₁) (≼-grade↾ₐ p (snd (snd (each-inv e))) c₂))
+≼-grade↾ₐ p {choice s r g G₁ G₂} e (flt-choice c₁ c₂) =
+  ⊗-mono (≼-atₐ (role p s r) (fst (each-inv e))) (⊕-mono (≼-grade↾ₐ p (fst (snd (each-inv e))) c₁) (≼-grade↾ₐ p (snd (snd (each-inv e))) c₂))
 
 ----------------------------------------------------------------------
 -- The bound against the sent-so-far grade, then known.

@@ -79,20 +79,20 @@ grade-proj-choice {p = p} (outside _ _) g {x₁} {x₂} {G₁} {G₂} e₁ e₂ 
 
 -- Ledger K-3.
 grade-proj : ∀ p G → Projectable p G → grade↾ p G ≡ lgrade (proj p G)
-grade-proj p end                  end                 = refl
-grade-proj p (msg s r g G)        (msg pr)            =
+grade-proj p .end                      end                                  = refl
+grade-proj p .(msg _ _ _ _)            (msg {s} {r} {g} {G} pr)             =
   grade-proj-msg (role p s r) g (grade-proj p G pr)
-grade-proj p (choice s r g G₁ G₂) (choice pr₁ pr₂ m)  =
+grade-proj p .(choice _ _ _ _ _)       (choice {s} {r} {g} {G₁} {G₂} pr₁ pr₂ m) =
   grade-proj-choice (role p s r) g (grade-proj p G₁ pr₁) (grade-proj p G₂ pr₂) m
 
 ----------------------------------------------------------------------
 -- (C) A consistent cut yields a projectable global type.
 -- Ledger K-5.
 cut-projectable : ∀ p G (c : Cut G) → Consistent p c → Projectable p (G ↾ c)
-cut-projectable p G                  stop                 stop                   = end
-cut-projectable p (msg s r g G)      (cont-msg c)         (cont-msg k)           =
+cut-projectable p G .stop stop = end
+cut-projectable p .(msg _ _ _ _) .(cont-msg _) (cont-msg {G = G} {c = c} k) =
   msg (cut-projectable p G c k)
-cut-projectable p (choice s r g G₁ G₂) (cont-choice c₁ c₂) (cont-choice k₁ k₂ m) =
+cut-projectable p .(choice _ _ _ _ _) .(cont-choice _ _) (cont-choice {G₁ = G₁} {G₂ = G₂} {c₁ = c₁} {c₂ = c₂} k₁ k₂ m) =
   choice (cut-projectable p G₁ c₁ k₁) (cut-projectable p G₂ c₂ k₂) m
 
 ----------------------------------------------------------------------
