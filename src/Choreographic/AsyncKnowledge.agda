@@ -75,51 +75,105 @@ module AFrame (G : Global) where
   aknows-local-cut p w w' e = ↾ₗ-injective (proj p G) (acutproj p (acut w')) (acutproj p (acut w)) (sym e)
 
 ----------------------------------------------------------------------
--- The first message of a protocol msg s r g G: delivered, or sent.
+-- The first message of a protocol msg s r g G: delivered, or sent.  Each is
+-- read off a cut of any type (…At), matching the cut at a variable index:
+-- matching a cut of type ACut (msg s r g G) directly needs constructor
+-- injectivity (UnsupportedIndexedMatch under --cubical-compatible).
+DeliveredAt SentAt : ∀ {G} → ACut G → Set
+DeliveredAt stop             = ⊥
+DeliveredAt (dlv-msg _)      = ⊤
+DeliveredAt (flt-msg _)      = ⊥
+DeliveredAt (dlv-choice _ _) = ⊥
+DeliveredAt (flt-choice _ _) = ⊥
+SentAt stop             = ⊥
+SentAt (dlv-msg _)      = ⊤
+SentAt (flt-msg _)      = ⊤
+SentAt (dlv-choice _ _) = ⊥
+SentAt (flt-choice _ _) = ⊥
+
 Delivered : ∀ {s r g G} → ACut (msg s r g G) → Set
-Delivered stop        = ⊥
-Delivered (dlv-msg _) = ⊤
-Delivered (flt-msg _) = ⊥
+Delivered κ = DeliveredAt κ
 
 Sent : ∀ {s r g G} → ACut (msg s r g G) → Set
-Sent stop        = ⊥
-Sent (dlv-msg _) = ⊤
-Sent (flt-msg _) = ⊤
+Sent κ = SentAt κ
+
+delivered→sentAt : ∀ {G} (κ : ACut G) → DeliveredAt κ → SentAt κ
+delivered→sentAt stop             ()
+delivered→sentAt (dlv-msg _)      _  = tt
+delivered→sentAt (flt-msg _)      ()
+delivered→sentAt (dlv-choice _ _) ()
+delivered→sentAt (flt-choice _ _) ()
 
 delivered→sent : ∀ {s r g G} (κ : ACut (msg s r g G)) → Delivered κ → Sent κ
-delivered→sent stop        ()
-delivered→sent (dlv-msg _) _  = tt
-delivered→sent (flt-msg _) ()
+delivered→sent κ = delivered→sentAt κ
 
 -- The same, for a synchronous cut, where the message is one event.
+SDeliveredAt : ∀ {G} → Cut G → Set
+SDeliveredAt stop              = ⊥
+SDeliveredAt (cont-msg _)      = ⊤
+SDeliveredAt (cont-choice _ _) = ⊥
+
 SDelivered : ∀ {s r g G} → Cut (msg s r g G) → Set
-SDelivered stop         = ⊥
-SDelivered (cont-msg _) = ⊤
+SDelivered c = SDeliveredAt c
+
+-- Which local types start with a receive, and which with a send.
+RecvHead SendHead : Local → Set
+RecvHead (recv _ _ _) = ⊤
+RecvHead end              = ⊥
+RecvHead (send _ _ _)     = ⊥
+RecvHead (select _ _ _ _) = ⊥
+RecvHead (branch _ _ _ _) = ⊥
+SendHead (send _ _ _) = ⊤
+SendHead end              = ⊥
+SendHead (recv _ _ _)     = ⊥
+SendHead (select _ _ _ _) = ⊥
+SendHead (branch _ _ _ _) = ⊥
 
 -- The first message, s → r, of an arbitrary protocol.
 module Head (s r : Party) (g : Grade) (G : Global) (s≢r : s ≢ r) where
   open AFrame (msg s r g G)
 
   private
-    -- The receiver's view tells a delivered message from one not delivered.
-    r-dlv≢stop : ∀ {L} (ρ : Role r s r) (k : LCut L) → proj-msg ρ g L ↾ₗ cutproj-msg ρ k ≢ end
-    r-dlv≢stop (sender e)     k _  = s≢r (sym e)
-    r-dlv≢stop (receiver _ _) k ()
-    r-dlv≢stop (outside _ ne) k _  = ne refl
+    -- The receiver's view tells a delivered message from one not delivered:
+    -- delivered, it starts with the receive; otherwise it does not.  Each
+    -- direction matches one cut at a variable index.
+    RFirst : Global → Set
+    RFirst end                  = ⊥
+    RFirst (msg s' r' _ _)      = Σ (r ≢ s') (λ _ → r ≡ r')
+    RFirst (choice _ _ _ _ _)   = ⊥
 
-    r-dlv≢flt : ∀ {L} (ρ : Role r s r) (k k' : LCut L)
-              → proj-msg ρ g L ↾ₗ cutproj-msg ρ k ≢ proj-msg ρ g L ↾ₗ fltproj-msg ρ k'
-    r-dlv≢flt (sender e)     k k' _  = s≢r (sym e)
-    r-dlv≢flt (receiver _ _) k k' ()
-    r-dlv≢flt (outside _ ne) k k' _  = ne refl
+    recv-head : ∀ {s' r' g' L} (ρ : Role r s' r') (k : LCut L) → r ≢ s' → r ≡ r'
+              → RecvHead (proj-msg ρ g' L ↾ₗ cutproj-msg ρ k)
+    recv-head (sender e)     k ne _  = ⊥-elim (ne e)
+    recv-head (receiver _ _) k _  _  = tt
+    recv-head (outside _ ne) k _  e  = ⊥-elim (ne e)
+
+    flt-no-recv : ∀ {s' r' g' L} (ρ : Role r s' r') (k : LCut L) → r ≢ s' → r ≡ r'
+                → ¬ RecvHead (proj-msg ρ g' L ↾ₗ fltproj-msg ρ k)
+    flt-no-recv (sender e)     k ne _ _ = ne e
+    flt-no-recv (receiver _ _) k _  _ ()
+    flt-no-recv (outside _ ne) k _  e _ = ne e
+
+    dlv-recv : ∀ {G'} (κ : ACut G') → DeliveredAt κ → RFirst G' → RecvHead (aview r G' κ)
+    dlv-recv stop             ()
+    dlv-recv (dlv-msg c)      _  (ne , e) = recv-head (role r _ _) (acutproj r c) ne e
+    dlv-recv (flt-msg _)      ()
+    dlv-recv (dlv-choice _ _) ()
+    dlv-recv (flt-choice _ _) ()
+
+    recv-dlv : ∀ {G'} (κ : ACut G') → RFirst G' → RecvHead (aview r G' κ) → DeliveredAt κ
+    recv-dlv stop             _        ()
+    recv-dlv (dlv-msg _)      _        _ = tt
+    recv-dlv (flt-msg c)      (ne , e) h = flt-no-recv (role r _ _) (acutproj r c) ne e h
+    recv-dlv (dlv-choice _ _) ()
+    recv-dlv (flt-choice _ _) ()
+
+    r-first : RFirst (msg s r g G)
+    r-first = (λ e → s≢r (sym e)) , refl
 
     r-delivered : (κ κ' : ACut (msg s r g G)) → Delivered κ
                 → aview r (msg s r g G) κ ≡ aview r (msg s r g G) κ' → Delivered κ'
-    r-delivered (dlv-msg c) (dlv-msg c') _ _ = tt
-    r-delivered (dlv-msg c) stop         _ e = ⊥-elim (r-dlv≢stop (role r s r) (acutproj r c) e)
-    r-delivered (dlv-msg c) (flt-msg c') _ e = ⊥-elim (r-dlv≢flt (role r s r) (acutproj r c) (acutproj r c') e)
-    r-delivered stop        _            () _
-    r-delivered (flt-msg c) _            () _
+    r-delivered κ κ' d e = recv-dlv κ' r-first (subst RecvHead e (dlv-recv κ d r-first))
 
   -- Ledger Y-5.
   receiver-knows-delivered : ∀ w → Delivered (acut w) → AKnows r w (λ w' → Delivered (acut w'))
@@ -151,16 +205,32 @@ module Head (s r : Party) (g : Grade) (G : Global) (s≢r : s ≢ r) where
   private
     module S = Frame (msg s r g G)
 
-    s-dlv≢stop : ∀ {L} (ρ : Role s s r) (k : LCut L) → proj-msg ρ g L ↾ₗ cutproj-msg ρ k ≢ end
-    s-dlv≢stop (sender _)      k ()
-    s-dlv≢stop (receiver ne _) k _  = ne refl
-    s-dlv≢stop (outside ne _)  k _  = ne refl
+    -- As for the receiver: delivered, the sender's view starts with the
+    -- send; at the empty cut it is end.
+    SFirst : Global → Set
+    SFirst end                = ⊥
+    SFirst (msg s' _ _ _)     = s ≡ s'
+    SFirst (choice _ _ _ _ _) = ⊥
+
+    send-head : ∀ {s' r' g' L} (ρ : Role s s' r') (k : LCut L) → s ≡ s'
+              → SendHead (proj-msg ρ g' L ↾ₗ cutproj-msg ρ k)
+    send-head (sender _)      k _ = tt
+    send-head (receiver ne _) k e = ⊥-elim (ne e)
+    send-head (outside ne _)  k e = ⊥-elim (ne e)
+
+    dlv-send : ∀ {G'} (c : Cut G') → SDeliveredAt c → SFirst G' → SendHead (view s G' c)
+    dlv-send stop              ()
+    dlv-send (cont-msg c)      _ e = send-head (role s _ _) (cutproj s c) e
+    dlv-send (cont-choice _ _) ()
+
+    send-dlv : ∀ {G'} (c : Cut G') → SFirst G' → SendHead (view s G' c) → SDeliveredAt c
+    send-dlv stop              _ ()
+    send-dlv (cont-msg _)      _ _ = tt
+    send-dlv (cont-choice _ _) ()
 
     s-delivered : (c c' : Cut (msg s r g G)) → SDelivered c
                 → view s (msg s r g G) c ≡ view s (msg s r g G) c' → SDelivered c'
-    s-delivered (cont-msg c) (cont-msg c') _ _ = tt
-    s-delivered (cont-msg c) stop          _ e = ⊥-elim (s-dlv≢stop (role s s r) (cutproj s c) e)
-    s-delivered stop         _             () _
+    s-delivered c c' d e = send-dlv c' refl (subst SendHead e (dlv-send c d refl))
 
   -- Ledger Y-6.
   sync-sender-knows-receipt : ∀ w → SDelivered (S.cut w) → S.Knows s w (λ w' → SDelivered (S.cut w'))
