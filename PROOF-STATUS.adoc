@@ -169,6 +169,33 @@ chain of messages leads back from it), and a received-so-far global grade,
 which would drop messages from the middle of the prefix and so is not a
 prefix of the global type.
 
+== Queues as data (AsyncQueue.agda)
+
+Ladder increment I3b, pre-registered in
+link:docs/pre-registration-addendum-2026-12-15.adoc[] on its branch ahead
+of the proof commits (a same-session lag, recorded as such). It answers
+typed-wasm's hand-off brief for asynchronous K-CUT-LOSS with FIFO queues
+(its A1 to A5). A *run* picks one branch at each choice inside an
+asynchronous cut; along it, the *log* of the ordered channel (s, r) lists
+the interactions from s to r in order, each delivered or in flight with its
+grade. `sent`, `received` and `queue` read the log as data.
+
+[cols="1,3,1",options="header"]
+|===
+| ID | Claim | Status
+| Y-9 | *FIFO.* For every causal cut κ consistent for r, along every run π, every channel (s, r) into r has a log of the form delivered* then in-flight*: no message overtakes another. At a choice r is outside of, plain merge on views carries r's quietness to the right branch | PROVEN (`AsyncQueue.fifo`)
+| Y-10 | *Receipts match sends, in order.* Under Y-9's hypotheses, `sent (log s r π) ≡ received (log s r π) ++ queue (log s r π)` on every channel and run: every receive has its send, and the queue is the in-flight suffix of what was sent | PROVEN (`AsyncQueue.fifo-split`, `channel-split`)
+| Y-11 | *Empty queues are synchronous.* A cut is settled exactly when every channel's queue is empty along every run; there Y-2 is K-1 | OPEN (pre-registered; proof in the next stage of I3b)
+| Y-12 | *The charging rule is forced.* An in-flight interaction is charged to its sender at send and to nobody else; charging the receiver at send too, or the sender only at receipt, each break Y-2 by an explicit counterexample | OPEN (pre-registered; proof in the next stage of I3b)
+| Y-13 | *The prefix model does not cover independent timelines.* In `0 → 1 : a . 2 → 3 : b`, for every resource algebra and grades a, b, no asynchronous cut gives 0 the empty local cut and 2 its send: a cut is a prefix of the global type. After swapping the two independent interactions the same family of local cuts is a causal cut consistent for all four parties, with every projection unchanged. Pre-registered as a counterexample; it came out as predicted | PROVEN (`AsyncQueue.not-a-cut`, `same-projections`, `realised`, `swapped-world`)
+| Y-14 | *Rejections.* An overtaking cut is refused as non-causal, and a receive without its send is refused because no cut projects to it | OPEN (pre-registered; fixtures in the last stage of I3b)
+|===
+
+Not claimed: the general form of Y-13, that every FIFO, send-matched family
+of local cuts is the projection of an asynchronous cut of some reordering
+of G by swaps of independent interactions. With it, Y-2 would extend from
+prefix cuts to independently cut timelines. It is OPEN.
+
 == Applications: the two-thread diamond (Swap.agda)
 
 `applications/rapidnj-two-thread.agda` states the first application target
@@ -444,8 +471,9 @@ proof irrelevance nor choice.
 * *Asynchrony beyond I3a.* Messages in flight are in (Y-1 to Y-8), and the
   pre-registered falsifier came out as predicted (Y-6). Still open: the
   position-indexed form of Y-5 and Y-6, the general form of Y-8 (knowledge
-  of receipt needs a chain of messages back), queues as data, and
-  asynchrony combined with recursion.
+  of receipt needs a chain of messages back), the general form of Y-13
+  (independently cut timelines up to swaps), and asynchrony combined with
+  recursion. Queues are data since I3b (Y-9, Y-10).
 * *Recursion.* μ-types change `Cut` (a frontier through an unfolding) and need
   a coinductive or fuel-indexed grade. Not attempted.
 * *Full merge.* Only plain merge. Full merge (branches may differ in labels

@@ -79,7 +79,8 @@ the siblings it imports, and the gate that checks it.
   is the Kripke frame over them (the receiver of a protocol's first message
   knows it was sent, its sender does not know it was received while the
   receiver has done nothing since); `AsyncBound` is the
-  bound against the sent-so-far grade.
+  bound against the sent-so-far grade; `AsyncQueue` reads each channel's
+  delivered and in-flight interactions as a FIFO queue.
 . *Instances and applications* — `Instances` discharges the keystone at
   the three estate algebras and computes a worked protocol; `Swap` and
   `Operational` read the RapidNJ two-thread diamond at the type level;
