@@ -183,33 +183,33 @@ module _ (r : Party) where
 
   quiet-log : ∀ s {G} (κ : ACut G) → Causal κ → AConsistent r κ → Quiet r κ
             → (π : Run κ) → AllFlt (log s r π)
-  quiet-log s stop stop stop _ stop = all-[]
-  quiet-log s (dlv-msg {x} {y} {g} c) (dlv-msg a) (dlv-msg k) q (dlv-msg π)
-    with quiet-dlv-msg (role r x y) (acutproj r c) q
-  ... | ne , qc =
-    subst AllFlt (sym (onChan-skip s r x y (dlv g) (log s r π) (λ e → ne (sym e))))
-          (quiet-log s c a k qc π)
-  quiet-log s (flt-msg {x} {y} {g} c) (flt-msg a qy) (flt-msg k) q (flt-msg π) =
+  quiet-log s .stop _ _ _ stop = all-[]
+  quiet-log s .(dlv-msg _) a k q (dlv-msg {x} {y} {g} {c = c} π) =
+    subst AllFlt (sym (onChan-skip s r x y (dlv g) (log s r π) (λ e → fst h (sym e))))
+          (quiet-log s c (causal-inv a) (aconsistent-inv k) (snd h) π)
+    where h = quiet-dlv-msg (role r x y) (acutproj r c) q
+  quiet-log s .(flt-msg _) a k q (flt-msg {x} {y} {g} {c = c} π) =
     onChan-allflt s r x y g
-      (quiet-log s c a k (quiet-flt-msg (role r x y) (acutproj r c) q (quiet-at c qy)) π)
-  quiet-log s (dlv-choice {x} {y} {g} c₁ c₂) (dlv-choice a₁ a₂) (dlv-choice k₁ k₂ m) q (dlv-left π)
-    with quiet-dlv-choice (role r x y) c₁ c₂ q m
-  ... | ne , q₁ , _ =
-    subst AllFlt (sym (onChan-skip s r x y (dlv g) (log s r π) (λ e → ne (sym e))))
-          (quiet-log s c₁ a₁ k₁ q₁ π)
-  quiet-log s (dlv-choice {x} {y} {g} c₁ c₂) (dlv-choice a₁ a₂) (dlv-choice k₁ k₂ m) q (dlv-right π)
-    with quiet-dlv-choice (role r x y) c₁ c₂ q m
-  ... | ne , _ , q₂ =
-    subst AllFlt (sym (onChan-skip s r x y (dlv g) (log s r π) (λ e → ne (sym e))))
-          (quiet-log s c₂ a₂ k₂ q₂ π)
-  quiet-log s (flt-choice {x} {y} {g} c₁ c₂) (flt-choice a₁ a₂ qy₁ qy₂) (flt-choice k₁ k₂ m) q (flt-left π) =
-    onChan-allflt s r x y g
-      (quiet-log s c₁ a₁ k₁
-        (fst (quiet-flt-choice (role r x y) c₁ c₂ q m (quiet-at c₁ qy₁) (quiet-at c₂ qy₂))) π)
-  quiet-log s (flt-choice {x} {y} {g} c₁ c₂) (flt-choice a₁ a₂ qy₁ qy₂) (flt-choice k₁ k₂ m) q (flt-right π) =
-    onChan-allflt s r x y g
-      (quiet-log s c₂ a₂ k₂
-        (snd (quiet-flt-choice (role r x y) c₁ c₂ q m (quiet-at c₁ qy₁) (quiet-at c₂ qy₂))) π)
+      (quiet-log s c (fst (causal-inv a)) (aconsistent-inv k)
+        (quiet-flt-msg (role r x y) (acutproj r c) q (quiet-at c (snd (causal-inv a)))) π)
+  quiet-log s .(dlv-choice _ _) a k q (dlv-left {x} {y} {g} {c₁ = c₁} {c₂ = c₂} π) =
+    subst AllFlt (sym (onChan-skip s r x y (dlv g) (log s r π) (λ e → fst h (sym e))))
+          (quiet-log s c₁ (fst (causal-inv a)) (fst (aconsistent-inv k)) (fst (snd h)) π)
+    where h = quiet-dlv-choice (role r x y) c₁ c₂ q (snd (snd (aconsistent-inv k)))
+  quiet-log s .(dlv-choice _ _) a k q (dlv-right {x} {y} {g} {c₁ = c₁} {c₂ = c₂} π) =
+    subst AllFlt (sym (onChan-skip s r x y (dlv g) (log s r π) (λ e → fst h (sym e))))
+          (quiet-log s c₂ (snd (causal-inv a)) (fst (snd (aconsistent-inv k))) (snd (snd h)) π)
+    where h = quiet-dlv-choice (role r x y) c₁ c₂ q (snd (snd (aconsistent-inv k)))
+  quiet-log s .(flt-choice _ _) a k q (flt-left {x} {y} {g} {c₁ = c₁} {c₂ = c₂} π) =
+    onChan-allflt s r x y g (quiet-log s c₁ (fst ca) (fst (aconsistent-inv k)) (fst qq) π)
+    where ca = causal-inv a
+          qq = quiet-flt-choice (role r x y) c₁ c₂ q (snd (snd (aconsistent-inv k)))
+                 (quiet-at c₁ (fst (snd (snd ca)))) (quiet-at c₂ (snd (snd (snd ca))))
+  quiet-log s .(flt-choice _ _) a k q (flt-right {x} {y} {g} {c₁ = c₁} {c₂ = c₂} π) =
+    onChan-allflt s r x y g (quiet-log s c₂ (fst (snd ca)) (fst (snd (aconsistent-inv k))) (snd qq) π)
+    where ca = causal-inv a
+          qq = quiet-flt-choice (role r x y) c₁ c₂ q (snd (snd (aconsistent-inv k)))
+                 (quiet-at c₁ (fst (snd (snd ca)))) (quiet-at c₂ (snd (snd (snd ca))))
 
 ----------------------------------------------------------------------
 -- (Y-9) FIFO: for every causal cut consistent for r, along every run,
@@ -217,19 +217,27 @@ module _ (r : Party) where
 
 -- Ledger Y-9.
 fifo : ∀ s r {G} (κ : ACut G) → Causal κ → AConsistent r κ → (π : Run κ) → FIFO (log s r π)
-fifo s r stop stop stop stop = fifo-[]
-fifo s r (dlv-msg {x} {y} {g} c) (dlv-msg a) (dlv-msg k) (dlv-msg π) =
-  onChan-dlv s r x y g (fifo s r c a k π)
-fifo s r (flt-msg {x} {y} {g} c) (flt-msg a qy) (flt-msg k) (flt-msg π) =
-  onChan-flt s r x y g (λ e → quiet-log r s c a k (quiet-at c qy (sym e)) π) (fifo s r c a k π)
-fifo s r (dlv-choice {x} {y} {g} c₁ c₂) (dlv-choice a₁ a₂) (dlv-choice k₁ k₂ m) (dlv-left π) =
-  onChan-dlv s r x y g (fifo s r c₁ a₁ k₁ π)
-fifo s r (dlv-choice {x} {y} {g} c₁ c₂) (dlv-choice a₁ a₂) (dlv-choice k₁ k₂ m) (dlv-right π) =
-  onChan-dlv s r x y g (fifo s r c₂ a₂ k₂ π)
-fifo s r (flt-choice {x} {y} {g} c₁ c₂) (flt-choice a₁ a₂ qy₁ qy₂) (flt-choice k₁ k₂ m) (flt-left π) =
-  onChan-flt s r x y g (λ e → quiet-log r s c₁ a₁ k₁ (quiet-at c₁ qy₁ (sym e)) π) (fifo s r c₁ a₁ k₁ π)
-fifo s r (flt-choice {x} {y} {g} c₁ c₂) (flt-choice a₁ a₂ qy₁ qy₂) (flt-choice k₁ k₂ m) (flt-right π) =
-  onChan-flt s r x y g (λ e → quiet-log r s c₂ a₂ k₂ (quiet-at c₂ qy₂ (sym e)) π) (fifo s r c₂ a₂ k₂ π)
+fifo s r .stop _ _ stop = fifo-[]
+fifo s r .(dlv-msg _) a k (dlv-msg {x} {y} {g} {c = c} π) =
+  onChan-dlv s r x y g (fifo s r c (causal-inv a) (aconsistent-inv k) π)
+fifo s r .(flt-msg _) a k (flt-msg {x} {y} {g} {c = c} π) =
+  onChan-flt s r x y g
+    (λ e → quiet-log r s c (fst (causal-inv a)) (aconsistent-inv k) (quiet-at c (snd (causal-inv a)) (sym e)) π)
+    (fifo s r c (fst (causal-inv a)) (aconsistent-inv k) π)
+fifo s r .(dlv-choice _ _) a k (dlv-left {x} {y} {g} {c₁ = c₁} π) =
+  onChan-dlv s r x y g (fifo s r c₁ (fst (causal-inv a)) (fst (aconsistent-inv k)) π)
+fifo s r .(dlv-choice _ _) a k (dlv-right {x} {y} {g} {c₂ = c₂} π) =
+  onChan-dlv s r x y g (fifo s r c₂ (snd (causal-inv a)) (fst (snd (aconsistent-inv k))) π)
+fifo s r .(flt-choice _ _) a k (flt-left {x} {y} {g} {c₁ = c₁} π) =
+  onChan-flt s r x y g
+    (λ e → quiet-log r s c₁ (fst ca) (fst (aconsistent-inv k)) (quiet-at c₁ (fst (snd (snd ca))) (sym e)) π)
+    (fifo s r c₁ (fst ca) (fst (aconsistent-inv k)) π)
+  where ca = causal-inv a
+fifo s r .(flt-choice _ _) a k (flt-right {x} {y} {g} {c₂ = c₂} π) =
+  onChan-flt s r x y g
+    (λ e → quiet-log r s c₂ (fst (snd ca)) (fst (snd (aconsistent-inv k))) (quiet-at c₂ (snd (snd (snd ca))) (sym e)) π)
+    (fifo s r c₂ (fst (snd ca)) (fst (snd (aconsistent-inv k))) π)
+  where ca = causal-inv a
 
 ----------------------------------------------------------------------
 -- (Y-10) Receipts match sends, in order: sent ≡ received ++ queue.
@@ -268,11 +276,39 @@ module PrefixGap (a b : Grade) where
   G : Global
   G = msg 0 1 a (msg 2 3 b end)
 
+  -- A cut whose first interaction 0 sends, and in which 0 has done nothing,
+  -- is empty; so nobody else has acted.  Proved by matching one cut at a
+  -- variable index (no constructor injectivity, so no
+  -- UnsupportedIndexedMatch under --cubical-compatible).
+  private
+    First0 : Global → Set
+    First0 end                = ⊥
+    First0 (msg x _ _ _)      = 0 ≡ x
+    First0 (choice _ _ _ _ _) = ⊥
+
+    acted : ∀ {x y g L} (ρ : Role 0 x y) (k : LCut L) → 0 ≡ x → cutproj-msg {g = g} ρ k ≢ stop
+    acted (sender _)      k _ ()
+    acted (receiver ne _) k e _ = ne e
+    acted (outside ne _)  k e _ = ne e
+
+    acted-flt : ∀ {x y g L} (ρ : Role 0 x y) (k : LCut L) → 0 ≡ x → fltproj-msg {g = g} ρ k ≢ stop
+    acted-flt (sender _)      k _ ()
+    acted-flt (receiver ne _) k e _ = ne e
+    acted-flt (outside ne _)  k e _ = ne e
+
+    idle-empty : ∀ {G'} (κ : ACut G') → First0 G' → acutproj 0 κ ≡ stop → ∀ p → acutproj p κ ≡ stop
+    idle-empty stop             _ _ p = refl
+    idle-empty (dlv-msg c)      f q _ = ⊥-elim (acted (role 0 _ _) (acutproj 0 c) f q)
+    idle-empty (flt-msg c)      f q _ = ⊥-elim (acted-flt (role 0 _ _) (acutproj 0 c) f q)
+    idle-empty (dlv-choice _ _) ()
+    idle-empty (flt-choice _ _) ()
+
+    send≢stop : ∀ {q g L} {k : LCut L} → stop ≢ cont-send {q} {g} k
+    send≢stop ()
+
   -- Ledger Y-13.
   not-a-cut : ¬ Σ (ACut G) (λ κ → (acutproj 0 κ ≡ stop) × (acutproj 2 κ ≡ cont-send stop))
-  not-a-cut (stop      , _  , ())
-  not-a-cut (dlv-msg _ , () , _)
-  not-a-cut (flt-msg _ , () , _)
+  not-a-cut (κ , e₀ , e₂) = send≢stop (trans (sym (idle-empty κ refl e₀ 2)) e₂)
 
   G' : Global
   G' = msg 2 3 b (msg 0 1 a end)
@@ -334,13 +370,16 @@ flt-queued x y g es e with trans (sym (cong queue (onChan-hit x y (flt g) es))) 
 
 -- Ledger Y-11.
 settled-noqueue : ∀ {G} {κ : ACut G} → Settled κ → NoQueue κ
-settled-noqueue stop                 s r stop = refl
-settled-noqueue (dlv-msg {x} {y} {g} t) s r (dlv-msg π) =
-  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue t s r π)
-settled-noqueue (dlv-choice {x} {y} {g} t₁ t₂) s r (dlv-left π) =
-  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue t₁ s r π)
-settled-noqueue (dlv-choice {x} {y} {g} t₁ t₂) s r (dlv-right π) =
-  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue t₂ s r π)
+settled-noqueue t s r stop = refl
+settled-noqueue t s r (dlv-msg {x} {y} {g} π) =
+  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue (settled-inv t) s r π)
+settled-noqueue t s r (flt-msg π) = ⊥-elim (settled-inv t)
+settled-noqueue t s r (dlv-left {x} {y} {g} π) =
+  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue (fst (settled-inv t)) s r π)
+settled-noqueue t s r (dlv-right {x} {y} {g} π) =
+  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue (snd (settled-inv t)) s r π)
+settled-noqueue t s r (flt-left π) = ⊥-elim (settled-inv t)
+settled-noqueue t s r (flt-right π) = ⊥-elim (settled-inv t)
 
 -- Ledger Y-11.
 noqueue-settled : ∀ {G} (κ : ACut G) → NoQueue κ → Settled κ

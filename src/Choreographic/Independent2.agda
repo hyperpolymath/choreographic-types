@@ -125,6 +125,19 @@ open import Choreographic.Local      R
 open import Choreographic.Projection R
 open import Choreographic.Operational R
 open import Choreographic.Swap       R hiding (disjoint)
+
+-- Distinct numerals through a test and pred, not a match on refl (which
+-- needs suc injectivity: UnsupportedIndexedMatch under --cubical-compatible).
+private
+  IsZero : Nat → Set
+  IsZero zero    = ⊤
+  IsZero (suc _) = ⊥
+
+  one≢zero : 1 ≢ 0
+  one≢zero e = subst IsZero (sym e) tt
+
+  two≢one : 2 ≢ 1
+  two≢one e = one≢zero (cong pred e)
 open ResourceAlgebra R
 
 ----------------------------------------------------------------------
@@ -304,7 +317,9 @@ module SharedSender (g₁ g₂ : Grade) where
   -- written types do not exhibit a failed reachable operational diamond.
   -- Ledger I2-4.
   nested-not-ready : ∀ {t} → ¬ Step (0 ⇒ 2 ⟨ g₂ ⟩) G t
-  nested-not-ready (pass d _) = Disjoint.s≢s' d refl
+  nested-not-ready st with step-at st
+  ... | inj₁ (_ , e) = two≢one e
+  ... | inj₂ d       = Disjoint.s≢s' d refl
 
 ----------------------------------------------------------------------
 -- Second projection pattern: shared receiver.
@@ -337,7 +352,9 @@ module SharedReceiver (g₁ g₂ : Grade) where
 
   -- Ledger I2-4.
   nested-not-ready : ∀ {t} → ¬ Step (1 ⇒ 2 ⟨ g₂ ⟩) G t
-  nested-not-ready (pass d _) = Disjoint.r≢r' d refl
+  nested-not-ready st with step-at st
+  ... | inj₁ (e , _) = one≢zero e
+  ... | inj₂ d       = Disjoint.r≢r' d refl
 
 ----------------------------------------------------------------------
 -- Disjointness is sufficient, not universally necessary for a static

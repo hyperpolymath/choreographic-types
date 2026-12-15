@@ -120,6 +120,19 @@ data Settled : ∀ {G} → ACut G → Set where
   dlv-choice : ∀ {s r g G₁ G₂} {c₁ : ACut G₁} {c₂ : ACut G₂}
              → Settled c₁ → Settled c₂ → Settled (dlv-choice {s} {r} {g} c₁ c₂)
 
+-- What Settled holds at a node (see CausalAt below for why).
+SettledAt : ∀ {G} → ACut G → Set
+SettledAt stop               = ⊤
+SettledAt (dlv-msg c)        = Settled c
+SettledAt (flt-msg c)        = ⊥
+SettledAt (dlv-choice c₁ c₂) = Σ (Settled c₁) (λ _ → Settled c₂)
+SettledAt (flt-choice c₁ c₂) = ⊥
+
+settled-inv : ∀ {G} {κ : ACut G} → Settled κ → SettledAt κ
+settled-inv stop               = tt
+settled-inv (dlv-msg t)        = t
+settled-inv (dlv-choice t₁ t₂) = t₁ , t₂
+
 -- Deliver everything in flight.
 complete : ∀ {G} → ACut G → Cut G
 complete stop               = stop
@@ -203,9 +216,9 @@ amerge-embed {p = p} (outside _ _) {G₁} {G₂} c₁ c₂ m =
 
 -- Ledger Y-1.
 embed-consistent : ∀ {p G} (c : Cut G) → Consistent p c → AConsistent p (embed c)
-embed-consistent         stop                            stop                  = stop
-embed-consistent         (cont-msg c)                    (cont-msg k)          = dlv-msg (embed-consistent c k)
-embed-consistent {p = p} (cont-choice {s} {r} c₁ c₂)     (cont-choice k₁ k₂ m) =
+embed-consistent         .stop              stop                                        = stop
+embed-consistent         .(cont-msg _)      (cont-msg {c = c} k)                        = dlv-msg (embed-consistent c k)
+embed-consistent {p = p} .(cont-choice _ _) (cont-choice {s} {r} {c₁ = c₁} {c₂ = c₂} k₁ k₂ m) =
   dlv-choice (embed-consistent c₁ k₁) (embed-consistent c₂ k₂) (amerge-embed (role p s r) c₁ c₂ m)
 
 -- Ledger Y-1.
@@ -267,19 +280,61 @@ aloss-flt-choice (outside _ _)   g c₁ c₂ {x₁} {x₂} e₁ e₂ m q₁ q₂
 quiet-at : ∀ {p r G} (c : ACut G) → Quiet r c → p ≡ r → acutproj p c ≡ stop
 quiet-at c q e = subst (λ t → acutproj t c ≡ stop) (sym e) q
 
+-- What Causal and AConsistent hold at a node, by recursion on the cut.
+-- Inverting through these matches only the proof, at a variable index, so
+-- no constructor injectivity is needed (no UnsupportedIndexedMatch under
+-- --cubical-compatible).
+CausalAt : ∀ {G} → ACut G → Set
+CausalAt stop                              = ⊤
+CausalAt (dlv-msg c)                       = Causal c
+CausalAt (flt-msg {r = r} c)               = Σ (Causal c) (λ _ → Quiet r c)
+CausalAt (dlv-choice c₁ c₂)                = Σ (Causal c₁) (λ _ → Causal c₂)
+CausalAt (flt-choice {r = r} c₁ c₂)        =
+  Σ (Causal c₁) (λ _ → Σ (Causal c₂) (λ _ → Σ (Quiet r c₁) (λ _ → Quiet r c₂)))
+
+causal-inv : ∀ {G} {κ : ACut G} → Causal κ → CausalAt κ
+causal-inv stop                    = tt
+causal-inv (dlv-msg a)             = a
+causal-inv (flt-msg a q)           = a , q
+causal-inv (dlv-choice a₁ a₂)      = a₁ , a₂
+causal-inv (flt-choice a₁ a₂ q₁ q₂) = a₁ , a₂ , q₁ , q₂
+
+AConsistentAt : Party → ∀ {G} → ACut G → Set
+AConsistentAt p stop                            = ⊤
+AConsistentAt p (dlv-msg c)                     = AConsistent p c
+AConsistentAt p (flt-msg c)                     = AConsistent p c
+AConsistentAt p (dlv-choice {s} {r} c₁ c₂)      =
+  Σ (AConsistent p c₁) (λ _ → Σ (AConsistent p c₂) (λ _ → AMerge p (role p s r) c₁ c₂))
+AConsistentAt p (flt-choice {s} {r} c₁ c₂)      =
+  Σ (AConsistent p c₁) (λ _ → Σ (AConsistent p c₂) (λ _ → AMerge p (role p s r) c₁ c₂))
+
+aconsistent-inv : ∀ {p G} {κ : ACut G} → AConsistent p κ → AConsistentAt p κ
+aconsistent-inv stop                 = tt
+aconsistent-inv (dlv-msg k)          = k
+aconsistent-inv (flt-msg k)          = k
+aconsistent-inv (dlv-choice k₁ k₂ m) = k₁ , k₂ , m
+aconsistent-inv (flt-choice k₁ k₂ m) = k₁ , k₂ , m
+
 -- Ledger Y-2.
 akcut-loss : ∀ p G (κ : ACut G) → Causal κ → AConsistent p κ
            → grade↾ₐ p G κ ≡ lgrade (aview p G κ)
-akcut-loss p G                    stop               _                         _                      = refl
-akcut-loss p (msg s r g G)        (dlv-msg c)        (dlv-msg a)               (dlv-msg k)            =
-  aloss-dlv-msg (role p s r) g (acutproj p c) (akcut-loss p G c a k)
-akcut-loss p (msg s r g G)        (flt-msg c)        (flt-msg a q)             (flt-msg k)            =
-  aloss-flt-msg (role p s r) g (acutproj p c) (akcut-loss p G c a k) (quiet-at c q)
-akcut-loss p (choice s r g G₁ G₂) (dlv-choice c₁ c₂) (dlv-choice a₁ a₂)       (dlv-choice k₁ k₂ m)   =
-  aloss-dlv-choice (role p s r) g c₁ c₂ (akcut-loss p G₁ c₁ a₁ k₁) (akcut-loss p G₂ c₂ a₂ k₂) m
-akcut-loss p (choice s r g G₁ G₂) (flt-choice c₁ c₂) (flt-choice a₁ a₂ q₁ q₂) (flt-choice k₁ k₂ m)   =
-  aloss-flt-choice (role p s r) g c₁ c₂ (akcut-loss p G₁ c₁ a₁ k₁) (akcut-loss p G₂ c₂ a₂ k₂) m
-                   (quiet-at c₁ q₁) (quiet-at c₂ q₂)
+akcut-loss p G stop _ _ = refl
+akcut-loss p .(msg _ _ _ _) (dlv-msg {s} {r} {g} {G} c) a k =
+  aloss-dlv-msg (role p s r) g (acutproj p c) (akcut-loss p G c (causal-inv a) (aconsistent-inv k))
+akcut-loss p .(msg _ _ _ _) (flt-msg {s} {r} {g} {G} c) a k =
+  aloss-flt-msg (role p s r) g (acutproj p c)
+    (akcut-loss p G c (fst (causal-inv a)) (aconsistent-inv k)) (quiet-at c (snd (causal-inv a)))
+akcut-loss p .(choice _ _ _ _ _) (dlv-choice {s} {r} {g} {G₁} {G₂} c₁ c₂) a k =
+  aloss-dlv-choice (role p s r) g c₁ c₂
+    (akcut-loss p G₁ c₁ (fst (causal-inv a)) (fst (aconsistent-inv k)))
+    (akcut-loss p G₂ c₂ (snd (causal-inv a)) (fst (snd (aconsistent-inv k))))
+    (snd (snd (aconsistent-inv k)))
+akcut-loss p .(choice _ _ _ _ _) (flt-choice {s} {r} {g} {G₁} {G₂} c₁ c₂) a k =
+  aloss-flt-choice (role p s r) g c₁ c₂
+    (akcut-loss p G₁ c₁ (fst (causal-inv a)) (fst (aconsistent-inv k)))
+    (akcut-loss p G₂ c₂ (fst (snd (causal-inv a))) (fst (snd (aconsistent-inv k))))
+    (snd (snd (aconsistent-inv k)))
+    (quiet-at c₁ (fst (snd (snd (causal-inv a))))) (quiet-at c₂ (snd (snd (snd (causal-inv a)))))
 
 ----------------------------------------------------------------------
 -- (Y-3) Delivering an interaction in flight changes only its receiver's

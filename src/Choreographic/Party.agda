@@ -16,8 +16,11 @@ data Dec (A : Set) : Set where
   yes : A → Dec A
   no  : ¬ A → Dec A
 
+-- Through the Prelude's pred, not by matching refl against suc m ≡ suc n:
+-- that match relies on constructor injectivity, an UnsupportedIndexedMatch
+-- under --cubical-compatible.
 suc-inj : ∀ {m n : Nat} → suc m ≡ suc n → m ≡ n
-suc-inj refl = refl
+suc-inj = cong pred
 
 infix 4 _≟_
 -- Decide party equality, returning either an equality proof or its refutation.

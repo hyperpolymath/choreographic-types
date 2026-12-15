@@ -106,9 +106,9 @@ module Map (f : A.Grade → B.Grade) where
 
   -- Ledger KM-1.
   consistent-map : ∀ p {G} (c : A.Cut G) → A.Consistent p c → B.Consistent p (cmap c)
-  consistent-map p A.stop A.stop = B.stop
-  consistent-map p (A.cont-msg c) (A.cont-msg k) = B.cont-msg (consistent-map p c k)
-  consistent-map p (A.cont-choice {s} {r} {g} {G₁} {G₂} c₁ c₂) (A.cont-choice k₁ k₂ m) =
+  consistent-map p .A.stop A.stop = B.stop
+  consistent-map p .(A.cont-msg _) (A.cont-msg {c = c} k) = B.cont-msg (consistent-map p c k)
+  consistent-map p .(A.cont-choice _ _) (A.cont-choice {s} {r} {g} {G₁} {G₂} {c₁} {c₂} k₁ k₂ m) =
     B.cont-choice (consistent-map p c₁ k₁) (consistent-map p c₂ k₂)
       (subst₂′ (B.Merge p (role p s r)) (gmap-cut G₁ c₁) (gmap-cut G₂ c₂)
                (merge-map p (role p s r) (G₁ A.↾ c₁) (G₂ A.↾ c₂) m))

@@ -14,17 +14,17 @@ echo-types with `agda-stdlib=2.1-4`. The gate is
 
 Grades (standards PROOF-POLICY §8): the proof receipt
 `verification/receipts/choreographic-types-proofs_praxis.deed` records source
-commit `d570940` and Agda proofs run
-https://github.com/hyperpolymath/choreographic-types/actions/runs/47520261833[47520261833]
-(the proofs job, Agda 2.6.4.3). Its import cone is 170 modules: this
+commit `f1ac4ad` and Agda proofs run
+https://github.com/hyperpolymath/choreographic-types/actions/runs/49500827791[49500827791]
+(the proofs job, Agda 2.6.4.3). Its import cone is 171 modules: this
 repository, resource-algebra at `e0a91ad`, epistemic-types at `6ce8c74`,
 echo-types at `ebde9ac`, agda-stdlib at v2.1 (`97bc55e`, which Debian
 `agda-stdlib=2.1-4` matches byte for byte) and the modules supplied with Agda.
-Its trusted base is the four `Agda.Primitive` postulates. Census of the 75
-ledger rows: 61 rows labelled PROVEN are `PWG-3` (each claim is graded on its
-PROVEN terms; a TESTED half is not part of it), and 14 are `ungraded`: B-5
-(OPEN) and the 13 rows labelled TESTED only (K-4, K-7, W-7, KM-7, KM-8, A-3,
-A-7, A-8, E-4, P-1, P-2, P-3, PR-2). No row reaches `PWG-2ii`: no Rocq or Lean
+Its trusted base is the four `Agda.Primitive` postulates. Census of the 81
+ledger rows: 66 rows labelled PROVEN are `PWG-3` (each claim is graded on its
+PROVEN terms; a TESTED half is not part of it), and 15 are `ungraded`: B-5
+(OPEN) and the 14 rows labelled TESTED only (K-4, K-7, W-7, KM-7, KM-8, A-3,
+A-7, A-8, E-4, P-1, P-2, P-3, PR-2, Y-14). No row reaches `PWG-2ii`: no Rocq or Lean
 leg exists. The standards reader (`deed_lint.js --proof-receipt-json`) derives
 these grades from the receipt, and the standards `check-proof-receipt.sh` checks the
 manifests against the named commits. This repository has no Rust code, so
@@ -72,7 +72,7 @@ is a layer over the same fragment (section "Asynchrony" below).
 == K-CUT-WARRANT, bound form (Kripke.agda, Bound.agda)
 
 epistemic-types' `Warrant.agda` is imported (same kernel; pinned commit
-`6ce8c74` since #40, 2026-11-07, previously `495db9c`), not re-declared, so "SoundWarrant" below is their record.
+`7494ff5` since 2026-12-15, previously `6ce8c74` since #40 and `495db9c`), not re-declared, so "SoundWarrant" below is their record.
 
 [cols="1,3,1",options="header"]
 |===
@@ -96,19 +96,19 @@ epistemic-types' `Warrant.agda` is imported (same kernel; pinned commit
 | T-3 | p-accessibility is exactly sameness of p's projected cut (both directions) | PROVEN (`knows-local-cut`, `local-cut-determines`)
 | T-4 | Party access `p ⊑ q` ("q sees at least what p sees") is a preorder — epistemic-types' `Preorder` record, instantiated — and knowledge is monotone along it | PROVEN (`party-access`, `knows-mono`)
 | T-5 | A silent party is below every party; knowledge flows up the preorder only — `1 ⊑ 2` for the witness protocol is refused | PROVEN (`silent-⊑`, `inherited`, `1-not-⊑-2`); TESTED (`tests/reject/AccessWrongWay`). The negative half is now a theorem: `1-not-⊑-2 : ¬ (1 ⊑ 2)` uses the two witness worlds, which party 2 cannot tell apart and party 1 can. The fixture still fails because the view equation is stuck on abstract worlds, so it tests the type error, not the refutation
-| T-6 | epistemic-types' unindexed `AccessibleModality` cannot express this frame directly: its `E : K → Set → Set` has no world index, and world-free knowledge collapses to the proposition itself (reflexivity). With `E : K → (World → Set) → (World → Set)` in the local `IndexedAccessible` record, the choreographic frame is a lawful instance with every law by `refl` | PROVEN (`knowledge`); the current sibling pin (6ce8c74) already contains the upstream Kripke/Indexed module; adapting this local instance to it remains pending
+| T-6 | epistemic-types' unindexed `AccessibleModality` cannot express this frame directly: its `E : K → Set → Set` has no world index, and world-free knowledge collapses to the proposition itself (reflexivity). With `E : K → (World → Set) → (World → Set)` in the local `IndexedAccessible` record, the choreographic frame is a lawful instance with every law by `refl` | PROVEN (`knowledge`); the current sibling pin (7494ff5) already contains the upstream Kripke/Indexed module; adapting this local instance to it remains pending
 |===
 
 The upstream indexed interface was first verified at epistemic-types commit
 `5422cd5bf1418c44321bf0f77e894737a451d8f5`. The pin update is complete: the
-gate pins `6ce8c74e8a91e5021cb0c1fb4fc805bdff837178` (since #40), which contains
+gate pins `7494ff5baa5b65c9af9aa3503888afa515128a01` (since 2026-12-15; `6ce8c74` from #40), which contains
 `EpistemicTypes.Kripke.Indexed`, but no module here imports it yet. Upstream
 packages `E` and `map` in an `IndexedModality` field, so integration requires
 adapting `knowledge` as well as replacing the local record. The historical
 link:docs/toolchain-and-prompts-2026-11-01.md[integration plan] predates the
 pin update and suggests pinning `5422cd5`; do not follow that step. `5422cd5`
 lacks `EpistemicTypes.PartialRecovery`, which `Choreographic.PartialRecovery`
-imports, so keep the pin at `6ce8c74`. Only steps 2 to 4 of that plan (the
+imports, so keep the pin at or after `6ce8c74`. Only steps 2 to 4 of that plan (the
 local integration) remain.
 
 == K-CUT-LOSS transport along morphisms (KCutTransport.agda)
@@ -307,7 +307,7 @@ warrants is documented precisely: the type provides the warrant
 structure and type-determined evidence (Kripke knowledge) but not
 data-dependent evidence or soundness.
 
-epistemic-types' `SoundWarrant` (pinned commit `6ce8c74`, previously `495db9cc`) is imported,
+epistemic-types' `SoundWarrant` (pinned commit `7494ff5`, previously `6ce8c74` and `495db9cc`) is imported,
 not re-declared: `Warrant` carries an `Evidence` type; `SoundWarrant`
 adds `sound : Evidence → A`. A sound warrant alone can have an empty
 evidence type. The receiver-local side condition therefore also requires
@@ -491,7 +491,9 @@ proof irrelevance nor choice.
   `e0a91ad4095b2eb6263a3bb7923df010452fd2f1` (since 2026-12-05, previously
   `f211fc1406d345fa6e972bcfc960c0acd57df1cd` and `b2c9f1f6`; the same commit autoformal-fidelity pins;
   it contains `Morphism.agda` from `7ab9840`, which KM needs), epistemic-types at
-  `6ce8c74e8a91e5021cb0c1fb4fc805bdff837178`, echo-types at
+  `7494ff5baa5b65c9af9aa3503888afa515128a01` (since 2026-12-15, previously
+  `6ce8c74e`; the re-pin brings the upstream EchoBridge fix, after which the
+  core gate silences no warning), echo-types at
   `ebde9ac4e1a9f115b441c642c82aced1316c5983` (`scripts/fetch-siblings.sh`,
   full SHAs verified after checkout). Correction to the 2026-10-12 entry: the
   `proofs.yml` that merged with #23 never ran on GitHub — all eight runs
@@ -540,10 +542,15 @@ application target, which `.cicd-hygiene-allow` sanctions; the core root
 with no library path; the echo-additive root with echo-types and the standard library;
 every `tests/reject/*.agda` must fail at its `invalid` declaration with a
 type mismatch) and `scripts/minimal-laws.sh`. Flags on every check:
-`--safe --without-K --cubical-compatible --no-libraries --ignore-interfaces --double-check -W error
--W noUnsupportedIndexedMatch` (the last because the standard library emits
-that warning under `--without-K` and its `.agda-lib` flags are not read under
-`--no-libraries`). Committed `.agdai` files were removed in the same change:
+`--safe --without-K --cubical-compatible --no-libraries --ignore-interfaces --double-check -W error`,
+with no warning silenced. The echo-additive root alone adds
+`-W noUnsupportedIndexedMatch`, because the standard library emits that
+warning under `--without-K` and its `.agda-lib` flags are not read under
+`--no-libraries`. Since 2026-12-15 the core roots, the rejections and the
+minimal-laws check need no such exception: every clause that relied on
+constructor injectivity was rewritten (see
+link:docs/plan-unsupported-indexed-match-2026-12-15.adoc[]), and
+epistemic-types' two (EchoBridge) were fixed upstream. Committed `.agdai` files were removed in the same change:
 the gate never reads an interface it did not just write.
 
 Pattern: epistemic-types `.github/workflows/agda.yml`. As checked on

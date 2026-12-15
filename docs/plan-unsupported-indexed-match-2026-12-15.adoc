@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Plan: clearing `UnsupportedIndexedMatch` (2026-12-15)
+:revdate: 2026-12-15
+
+Progress (2026-12-15, batch 1): 11 of the 22 home groups are cleared with no
+signature change: Party, KCut (2), KCutTransport, Bound, AsyncBound (2), Async
+(2), AsyncQueue (`quiet-log`, `fifo`, `settled-noqueue`). Two techniques
+were used:
+
+* *Dot patterns* where only one indexed family is matched.
+* *Inversion through a node function* (`EachAt`/`each-inv`,
+  `CausalAt`/`causal-inv`, `AConsistentAt`/`aconsistent-inv`,
+  `SettledAt`/`settled-inv`) where several families share one index. It
+  matches only the proof, at a variable index.
+
+Left (11): AsyncKnowledge (6), Independent2 (2), Instances.ack, Transport's
+`↾ₗ-injective` and AsyncQueue's `not-a-cut`. All of them match at a
+*concrete* constructor index or compare two cuts of one type, and need a
+different technique: a retraction for `↾ₗ-injective`, and functions on the
+index for the rest.
+
+Progress (batch 2): the other 11 home groups are cleared, again with no
+change to a public or ledger-cited signature. That makes *22 of 22*. What it
+took:
+
+* AsyncKnowledge's `Delivered`, `Sent`, `delivered→sent` and `SDelivered`
+  keep their signatures and are defined through general versions
+  (`DeliveredAt`, …) that match a cut at a variable index.
+* `r-delivered` and `s-delivered` (Y-5, Y-6) and `Instances.ack` (Y-8)
+  compare two cuts of one type. They now go through the *head of the view*:
+  a delivered cut's view starts with the receive (or the send), and any cut
+  whose view starts so is delivered. Each direction matches one cut.
+* `Transport.↾ₗ-injective` (T-1) is now a retraction. `recover L` rebuilds
+  the cut from its truncation by recursion on plain `Local` data.
+* `Independent2.nested-not-ready` goes through `Operational.StepAt` and
+  `step-at` (inverting `Step`), with numeral disequality via `pred`.
+* `AsyncQueue.not-a-cut` (Y-13): if 0 has done nothing, a cut whose first
+  sender is 0 is empty.
+
+Without the silencer, the core cone now warns only in epistemic-types'
+`EchoBridge` (2 groups, upstream). The gate keeps the silencer until that
+is fixed and re-pinned.
+
+Original status: *plan only*. No source change is proposed here. The owner chose
+"plan first, decide later". The request came from typed-wasm: make the gate
+pass under `-W error` without silencing this warning.
+
+== What the warning is
+
+Under `--cubical-compatible`, Agda warns about a clause whose pattern match
+needs a data constructor to be injective. Such a clause will not compute
+along transports if the code is later used from Cubical Agda.
+
+The warning does *not* affect soundness. Under `--safe --without-K` every
+proof stands as it is.
+
+The gate (`scripts/check.sh`, `scripts/minimal-laws.sh`) already runs
+`-W error`. It silences only this warning, with `-W noUnsupportedIndexedMatch`,
+and gives the reason in a comment. Removing that flag is the goal.
+
+== Census at main (`f1ac4ad`)
+
+Method: checked the two core roots (`Choreographic.All`,
+`tests/PartialRecoveryBoundary`) with Agda 2.6.3 and the gate's flags, minus
+the silencer. There are 24 clause groups: 22 in this repository and 2
+upstream.
+
+[cols="2,1,3",options="header"]
+|===
+| Module | Groups | Shape
+| `Party` (`suc-inj`) | 1 | `refl` against `suc m ≡ suc n`
+| `KCut` | 2 | `Projectable` / `Consistent` matched together with a constructor-pattern `G`
+| `Bound`, `Transport`, `KCutTransport` | 3 | same shape: index pattern plus family pattern
+| `Async`, `AsyncBound` | 4 | same shape, over `ACut` / `Causal` / `AConsistent`
+| `AsyncKnowledge` | 6 | `Delivered` / `Sent` defined by matching `ACut (msg …)`; head lemmas
+| `AsyncQueue` | 4 | `quiet-log`, `fifo`, `settled-noqueue`, `not-a-cut` base clauses
+| `Instances` (`ack`) | 1 | `ACut` matched at a concrete protocol
+| `Independent2` | 2 | `refl` against an equation between parties inside `Disjoint`
+| *upstream* epistemic-types `EchoBridge` | 2 | `≤ℕ-trans`, `≤G-trans`: two proofs sharing an index
+|===
+
+The agda-stdlib used by the echo-additive leg emits the warning too. That
+leg keeps its own silencer whatever happens here.
+
+== Trial: KCut, fixed without restating anything
+
+Both KCut groups go away when the index arguments become dot patterns. The
+constructor fields are then bound from the proof's own constructor:
+
+[source,diff]
+----
+-grade-proj p end                  end                 = refl
+-grade-proj p (msg s r g G)        (msg pr)            =
++grade-proj p .end                      end                                  = refl
++grade-proj p .(msg _ _ _ _)            (msg {s} {r} {g} {G} pr)             =
+...
+-cut-projectable p G                  stop                 stop                   = end
+-cut-projectable p (msg s r g G)      (cont-msg c)         (cont-msg k)           =
++cut-projectable p G .stop stop = end
++cut-projectable p .(msg _ _ _ _) .(cont-msg _) (cont-msg {G = G} {c = c} k) =
+----
+
+With the change, `KCut.agda` checks under `--safe --without-K
+--cubical-compatible --exact-split` with no `UnsupportedIndexedMatch`. The one
+warning left in its cone is `Party.suc-inj`, and `suc-inj = cong pred` (the
+Prelude's `pred`) clears it. *No type signature changes, so no ledger
+statement changes.* This was checked in scratch with Agda 2.6.3, not CI's
+2.6.4.3.
+
+An earlier estimate said the remaining groups needed the cut types re-encoded
+by recursion on `G`, restating K-1..K-7 and Y-1..Y-14. The trial shows that
+estimate was too pessimistic, at least for the KCut shape.
+
+== Cost estimate per group (to be confirmed module by module)
+
+* *Mechanical, the dot-pattern rewrite* (likely): KCut, Bound, Transport,
+  KCutTransport, Async, AsyncBound, AsyncQueue. About 15 groups.
+* *Needs a different proof term*: Party (`cong pred`, done in scratch);
+  Independent2 (go through a projection or `cong` instead of matching
+  `refl`).
+* *Needs care*: AsyncKnowledge's `Delivered` / `Sent` are type-level
+  functions defined by matching on `ACut (msg …)`. They may need restating
+  as data types or as functions of `acutproj`. If they do, Y-5 / Y-6 change
+  in form, not in meaning, and a pre-registration note is needed.
+  `Instances.ack` likewise.
+* *Upstream*: epistemic-types `EchoBridge` (`≤ℕ-trans`, `≤G-trans`). The
+  usual fix is a recursive `≤` (as `ResourceAlgebra.Prelude` does with
+  `≤ᵣ`) or injectivity through a projection. That is a change in
+  epistemic-types, and this repo then needs a re-pin.
+
+== Proposed order, if adopted
+
+. Home, mechanical: one PR per module group. Each keeps every signature
+  and the gate as it is. Show that the module is free of the warning by
+  checking it without the silencer.
+. AsyncKnowledge / Instances: a separate PR, with a pre-registration note
+  if any definition changes form.
+. Upstream: an epistemic-types PR, then re-pin here.
+. Gate: split the silencer so the core roots run with `-W error` alone and
+  only the echo-additive (stdlib) leg keeps `-W noUnsupportedIndexedMatch`.
+. Receipt: re-derive at the final commit. Every home manifest digest
+  changes.
+
+== Beyond this repository
+
+* epistemic-types: `EchoBridge` needs the fix before the core gate can drop
+  the silencer.
+* The estate's strictest setting: other estate repos that pass
+  `--cubical-compatible` with this silencer probably have the same pattern.
+  That is worth one estate-wide census.
