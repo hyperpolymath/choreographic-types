@@ -19,6 +19,28 @@ Left (11): AsyncKnowledge (6), Independent2 (2), Instances.ack, Transport's
 different technique: a retraction for `↾ₗ-injective`, and functions on the
 index for the rest.
 
+Progress (batch 2): the other 11 home groups are cleared, again with no
+change to a public or ledger-cited signature. That makes *22 of 22*. What it
+took:
+
+* AsyncKnowledge's `Delivered`, `Sent`, `delivered→sent` and `SDelivered`
+  keep their signatures and are defined through general versions
+  (`DeliveredAt`, …) that match a cut at a variable index.
+* `r-delivered` and `s-delivered` (Y-5, Y-6) and `Instances.ack` (Y-8)
+  compare two cuts of one type. They now go through the *head of the view*:
+  a delivered cut's view starts with the receive (or the send), and any cut
+  whose view starts so is delivered. Each direction matches one cut.
+* `Transport.↾ₗ-injective` (T-1) is now a retraction. `recover L` rebuilds
+  the cut from its truncation by recursion on plain `Local` data.
+* `Independent2.nested-not-ready` goes through `Operational.StepAt` and
+  `step-at` (inverting `Step`), with numeral disequality via `pred`.
+* `AsyncQueue.not-a-cut` (Y-13): if 0 has done nothing, a cut whose first
+  sender is 0 is empty.
+
+Without the silencer, the core cone now warns only in epistemic-types'
+`EchoBridge` (2 groups, upstream). The gate keeps the silencer until that
+is fixed and re-pinned.
+
 Original status: *plan only*. No source change is proposed here. The owner chose
 "plan first, decide later". The request came from typed-wasm: make the gate
 pass under `-W error` without silencing this warning.

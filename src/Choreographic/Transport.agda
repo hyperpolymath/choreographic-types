@@ -70,26 +70,52 @@ branch-inj₁ = cong left
 branch-inj₂ : ∀ {q g L₁ L₂ L₁' L₂'} → branch q g L₁ L₂ ≡ branch q g L₁' L₂' → L₂ ≡ L₂'
 branch-inj₂ = cong right
 
+-- A cut is recovered from its truncation: walk L and the truncation
+-- together while they agree.  recover is by recursion on plain Local data
+-- and recover-↾ matches one cut at a variable index, so the proof below
+-- needs no constructor injectivity (no UnsupportedIndexedMatch under
+-- --cubical-compatible).
+recover : (L L' : Local) → LCut L
+recover end _ = stop
+recover (send q g L) end = stop
+recover (send q g L) (send _ _ L') = cont-send (recover L L')
+recover (send q g L) (recv _ _ _) = stop
+recover (send q g L) (select _ _ _ _) = stop
+recover (send q g L) (branch _ _ _ _) = stop
+recover (recv q g L) end = stop
+recover (recv q g L) (send _ _ _) = stop
+recover (recv q g L) (recv _ _ L') = cont-recv (recover L L')
+recover (recv q g L) (select _ _ _ _) = stop
+recover (recv q g L) (branch _ _ _ _) = stop
+recover (select q g L₁ L₂) end = stop
+recover (select q g L₁ L₂) (send _ _ _) = stop
+recover (select q g L₁ L₂) (recv _ _ _) = stop
+recover (select q g L₁ L₂) (select _ _ L₁' L₂') = cont-select (recover L₁ L₁') (recover L₂ L₂')
+recover (select q g L₁ L₂) (branch _ _ _ _) = stop
+recover (branch q g L₁ L₂) end = stop
+recover (branch q g L₁ L₂) (send _ _ _) = stop
+recover (branch q g L₁ L₂) (recv _ _ _) = stop
+recover (branch q g L₁ L₂) (select _ _ _ _) = stop
+recover (branch q g L₁ L₂) (branch _ _ L₁' L₂') = cont-branch (recover L₁ L₁') (recover L₂ L₂')
+
+recover-end : ∀ L → recover L end ≡ stop
+recover-end end              = refl
+recover-end (send _ _ _)     = refl
+recover-end (recv _ _ _)     = refl
+recover-end (select _ _ _ _) = refl
+recover-end (branch _ _ _ _) = refl
+
+recover-↾ : ∀ {L} (c : LCut L) → recover L (L ↾ₗ c) ≡ c
+recover-↾ {L} stop              = recover-end L
+recover-↾ (cont-send c)        = cong cont-send (recover-↾ c)
+recover-↾ (cont-recv c)        = cong cont-recv (recover-↾ c)
+recover-↾ (cont-select c₁ c₂)  = cong₂ cont-select (recover-↾ c₁) (recover-↾ c₂)
+recover-↾ (cont-branch c₁ c₂)  = cong₂ cont-branch (recover-↾ c₁) (recover-↾ c₂)
+
 -- Equal truncations of the same local type imply equal cuts.
 -- Ledger T-1.
 ↾ₗ-injective : ∀ L (c c' : LCut L) → L ↾ₗ c ≡ L ↾ₗ c' → c ≡ c'
-↾ₗ-injective L                  stop                 stop                   e = refl
-↾ₗ-injective (send q g L)       stop                 (cont-send c')         ()
-↾ₗ-injective (send q g L)       (cont-send c)        stop                   ()
-↾ₗ-injective (send q g L)       (cont-send c)        (cont-send c')         e =
-  cong cont-send (↾ₗ-injective L c c' (send-inj e))
-↾ₗ-injective (recv q g L)       stop                 (cont-recv c')         ()
-↾ₗ-injective (recv q g L)       (cont-recv c)        stop                   ()
-↾ₗ-injective (recv q g L)       (cont-recv c)        (cont-recv c')         e =
-  cong cont-recv (↾ₗ-injective L c c' (recv-inj e))
-↾ₗ-injective (select q g L₁ L₂) stop                 (cont-select c₁' c₂')  ()
-↾ₗ-injective (select q g L₁ L₂) (cont-select c₁ c₂)  stop                   ()
-↾ₗ-injective (select q g L₁ L₂) (cont-select c₁ c₂)  (cont-select c₁' c₂')  e =
-  cong₂ cont-select (↾ₗ-injective L₁ c₁ c₁' (select-inj₁ e)) (↾ₗ-injective L₂ c₂ c₂' (select-inj₂ e))
-↾ₗ-injective (branch q g L₁ L₂) stop                 (cont-branch c₁' c₂')  ()
-↾ₗ-injective (branch q g L₁ L₂) (cont-branch c₁ c₂)  stop                   ()
-↾ₗ-injective (branch q g L₁ L₂) (cont-branch c₁ c₂)  (cont-branch c₁' c₂')  e =
-  cong₂ cont-branch (↾ₗ-injective L₁ c₁ c₁' (branch-inj₁ e)) (↾ₗ-injective L₂ c₂ c₂' (branch-inj₂ e))
+↾ₗ-injective L c c' e = trans (sym (recover-↾ c)) (trans (cong (recover L) e) (recover-↾ c'))
 
 module Over (G : Global) where
   open Frame G

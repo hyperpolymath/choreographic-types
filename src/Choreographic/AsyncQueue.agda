@@ -276,11 +276,39 @@ module PrefixGap (a b : Grade) where
   G : Global
   G = msg 0 1 a (msg 2 3 b end)
 
+  -- A cut whose first interaction 0 sends, and in which 0 has done nothing,
+  -- is empty; so nobody else has acted.  Proved by matching one cut at a
+  -- variable index (no constructor injectivity, so no
+  -- UnsupportedIndexedMatch under --cubical-compatible).
+  private
+    First0 : Global → Set
+    First0 end                = ⊥
+    First0 (msg x _ _ _)      = 0 ≡ x
+    First0 (choice _ _ _ _ _) = ⊥
+
+    acted : ∀ {x y g L} (ρ : Role 0 x y) (k : LCut L) → 0 ≡ x → cutproj-msg {g = g} ρ k ≢ stop
+    acted (sender _)      k _ ()
+    acted (receiver ne _) k e _ = ne e
+    acted (outside ne _)  k e _ = ne e
+
+    acted-flt : ∀ {x y g L} (ρ : Role 0 x y) (k : LCut L) → 0 ≡ x → fltproj-msg {g = g} ρ k ≢ stop
+    acted-flt (sender _)      k _ ()
+    acted-flt (receiver ne _) k e _ = ne e
+    acted-flt (outside ne _)  k e _ = ne e
+
+    idle-empty : ∀ {G'} (κ : ACut G') → First0 G' → acutproj 0 κ ≡ stop → ∀ p → acutproj p κ ≡ stop
+    idle-empty stop             _ _ p = refl
+    idle-empty (dlv-msg c)      f q _ = ⊥-elim (acted (role 0 _ _) (acutproj 0 c) f q)
+    idle-empty (flt-msg c)      f q _ = ⊥-elim (acted-flt (role 0 _ _) (acutproj 0 c) f q)
+    idle-empty (dlv-choice _ _) ()
+    idle-empty (flt-choice _ _) ()
+
+    send≢stop : ∀ {q g L} {k : LCut L} → stop ≢ cont-send {q} {g} k
+    send≢stop ()
+
   -- Ledger Y-13.
   not-a-cut : ¬ Σ (ACut G) (λ κ → (acutproj 0 κ ≡ stop) × (acutproj 2 κ ≡ cont-send stop))
-  not-a-cut (stop      , _  , ())
-  not-a-cut (dlv-msg _ , () , _)
-  not-a-cut (flt-msg _ , () , _)
+  not-a-cut (κ , e₀ , e₂) = send≢stop (trans (sym (idle-empty κ refl e₀ 2)) e₂)
 
   G' : Global
   G' = msg 2 3 b (msg 0 1 a end)

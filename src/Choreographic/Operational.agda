@@ -53,6 +53,19 @@ data Step : Event → Global → Global → Set where
   pass : ∀ {e s' r' g' G G'} → Disjoint (src e) (dst e) s' r' → Step e G G'
        → Step e (msg s' r' g' G) (msg s' r' g' G')
 
+-- What a step from G shows about G's head, by recursion on G: the event is
+-- the head interaction, or is disjoint from it.  Inverting through it
+-- matches only the step, at variable indices (no constructor injectivity,
+-- so no UnsupportedIndexedMatch under --cubical-compatible).
+StepAt : Event → Global → Set
+StepAt e end                  = ⊥
+StepAt e (msg s' r' _ _)      = Σ (src e ≡ s') (λ _ → dst e ≡ r') ⊎ Disjoint (src e) (dst e) s' r'
+StepAt e (choice _ _ _ _ _)   = ⊥
+
+step-at : ∀ {e G t} → Step e G t → StepAt e G
+step-at fire       = inj₁ (refl , refl)
+step-at (pass d _) = inj₂ d
+
 StateEq : Global → Global → Set
 StateEq s t = ∀ p → proj p s ≡ proj p t
 
