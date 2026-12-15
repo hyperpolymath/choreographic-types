@@ -3,7 +3,7 @@
 -- SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
 --
 -- Queues as data (ladder increment I3b; pre-registered in
--- docs/pre-registration-addendum-2026-12-15.adoc).  Ledger Y-9, Y-10, Y-13.
+-- docs/pre-registration-addendum-2026-12-15.adoc).  Ledger Y-9 to Y-13.
 --
 -- An asynchronous cut (Async.agda) covers both branches of every choice; a
 -- run picks one.  Along a run, the log of the ordered channel (s, r) lists
@@ -19,6 +19,10 @@
 --                  local cuts that runs two independent interactions out of
 --                  the global order is not the projection of any cut; it is
 --                  after the two are swapped (Y-13)
+--   noqueue-*      a cut is settled exactly when every queue is empty, and
+--                  there Y-2 is K-1 at the completion (Y-11)
+--   ChargeForced   the in-flight charging rule is the only one of the three
+--                  readings that satisfies Y-2 (Y-12)
 open import ResourceAlgebra.Core
 
 module Choreographic.AsyncQueue (R : ResourceAlgebra) where
@@ -293,3 +297,126 @@ module PrefixGap (a b : Grade) where
                 × AConsistent 0 swapped × AConsistent 1 swapped
                 × AConsistent 2 swapped × AConsistent 3 swapped
   swapped-world = dlv-msg stop , dlv-msg stop , dlv-msg stop , dlv-msg stop , dlv-msg stop
+
+----------------------------------------------------------------------
+-- (Y-11) Empty queues are synchronous.  A cut is settled exactly when every
+-- channel's queue is empty along every run; there p's view and restricted
+-- grade are the synchronous ones of the completion, so Y-2 is K-1.
+
+-- Every cut has a run: take the left branch at each choice.
+some-run : ∀ {G} (κ : ACut G) → Run κ
+some-run stop               = stop
+some-run (dlv-msg c)        = dlv-msg (some-run c)
+some-run (flt-msg c)        = flt-msg (some-run c)
+some-run (dlv-choice c₁ c₂) = dlv-left (some-run c₁)
+some-run (flt-choice c₁ c₂) = flt-left (some-run c₁)
+
+-- No channel holds anything in flight, along any run.
+NoQueue : ∀ {G} → ACut G → Set
+NoQueue κ = ∀ s r (π : Run κ) → queue (log s r π) ≡ []
+
+queue-onChan-dlv : ∀ s r x y g es → queue (onChan s r x y (dlv g) es) ≡ queue es
+queue-onChan-dlv s r x y g es with x ≟ s | y ≟ r
+... | yes _ | yes _ = refl
+... | yes _ | no  _ = refl
+... | no  _ | _     = refl
+
+-- An interaction is on its own channel.
+onChan-hit : ∀ x y e es → onChan x y x y e es ≡ e ∷ es
+onChan-hit x y e es with x ≟ x | y ≟ y
+... | yes _ | yes _  = refl
+... | yes _ | no  ne = ⊥-elim (ne refl)
+... | no  ne | _     = ⊥-elim (ne refl)
+
+flt-queued : ∀ x y g es → queue (onChan x y x y (flt g) es) ≢ []
+flt-queued x y g es e with trans (sym (cong queue (onChan-hit x y (flt g) es))) e
+... | ()
+
+-- Ledger Y-11.
+settled-noqueue : ∀ {G} {κ : ACut G} → Settled κ → NoQueue κ
+settled-noqueue stop                 s r stop = refl
+settled-noqueue (dlv-msg {x} {y} {g} t) s r (dlv-msg π) =
+  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue t s r π)
+settled-noqueue (dlv-choice {x} {y} {g} t₁ t₂) s r (dlv-left π) =
+  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue t₁ s r π)
+settled-noqueue (dlv-choice {x} {y} {g} t₁ t₂) s r (dlv-right π) =
+  trans (queue-onChan-dlv s r x y g (log s r π)) (settled-noqueue t₂ s r π)
+
+-- Ledger Y-11.
+noqueue-settled : ∀ {G} (κ : ACut G) → NoQueue κ → Settled κ
+noqueue-settled stop _ = stop
+noqueue-settled (dlv-msg {x} {y} {g} c) n =
+  dlv-msg (noqueue-settled c (λ s r π → trans (sym (queue-onChan-dlv s r x y g (log s r π))) (n s r (dlv-msg π))))
+noqueue-settled (flt-msg {x} {y} {g} c) n =
+  ⊥-elim (flt-queued x y g (log x y (some-run c)) (n x y (flt-msg (some-run c))))
+noqueue-settled (dlv-choice {x} {y} {g} c₁ c₂) n =
+  dlv-choice (noqueue-settled c₁ (λ s r π → trans (sym (queue-onChan-dlv s r x y g (log s r π))) (n s r (dlv-left π))))
+             (noqueue-settled c₂ (λ s r π → trans (sym (queue-onChan-dlv s r x y g (log s r π))) (n s r (dlv-right π))))
+noqueue-settled (flt-choice {x} {y} {g} c₁ c₂) n =
+  ⊥-elim (flt-queued x y g (log x y (some-run c₁)) (n x y (flt-left (some-run c₁))))
+
+-- With every queue empty, p's view and restricted grade are the synchronous
+-- ones of the completion: Y-2's equation is K-1's.
+-- Ledger Y-11.
+noqueue-view : ∀ p G (κ : ACut G) → NoQueue κ → aview p G κ ≡ proj p (G ↾ complete κ)
+noqueue-view p G κ n =
+  trans (cong (aview p G) (sym (embed-complete (noqueue-settled κ n)))) (aview-embed p G (complete κ))
+
+-- Ledger Y-11.
+noqueue-grade : ∀ p G (κ : ACut G) → NoQueue κ → grade↾ₐ p G κ ≡ grade↾ p (G ↾ complete κ)
+noqueue-grade p G κ n =
+  trans (cong (grade↾ₐ p G) (sym (embed-complete (noqueue-settled κ n)))) (grade↾ₐ-embed p G (complete κ))
+
+----------------------------------------------------------------------
+-- (Y-12) The charging rule is forced.  Async.grade↾ₐ charges an interaction
+-- in flight to its sender, at send, and to nobody else.  The two other
+-- readings each break Y-2 at the smallest in-flight cut, for any grade
+-- g ≢ 𝟙:
+--
+--   at send     everyone pays at send, the receiver too: the completion's
+--               synchronous grade.  The waiting receiver is overcharged.
+--   at receipt  nobody pays until delivery.  The sender, whose local cut
+--               already holds the send, is undercharged.
+
+-- Charge at send: the completion's restricted grade.
+grade↾-at-send : Party → (G : Global) → ACut G → Grade
+grade↾-at-send p G κ = grade↾ p (G ↾ complete κ)
+
+-- Charge at receipt: an interaction in flight costs nobody anything yet.
+grade↾-at-receipt : Party → (G : Global) → ACut G → Grade
+grade↾-at-receipt p G                    stop               = 𝟙
+grade↾-at-receipt p (msg s r g G)        (dlv-msg c)        = at (role p s r) g ⊗ grade↾-at-receipt p G c
+grade↾-at-receipt p (msg s r g G)        (flt-msg c)        = 𝟙 ⊗ grade↾-at-receipt p G c
+grade↾-at-receipt p (choice s r g G₁ G₂) (dlv-choice c₁ c₂) =
+  at (role p s r) g ⊗ (grade↾-at-receipt p G₁ c₁ ⊕ grade↾-at-receipt p G₂ c₂)
+grade↾-at-receipt p (choice s r g G₁ G₂) (flt-choice c₁ c₂) =
+  𝟙 ⊗ (grade↾-at-receipt p G₁ c₁ ⊕ grade↾-at-receipt p G₂ c₂)
+
+module ChargeForced (g : Grade) (g≢𝟙 : g ≢ 𝟙) where
+
+  G : Global
+  G = msg 0 1 g end
+
+  -- 0 has sent, 1 has not received.
+  κ : ACut G
+  κ = flt-msg stop
+
+  κ-world : Causal κ × AConsistent 0 κ × AConsistent 1 κ
+  κ-world = flt-msg stop refl , flt-msg stop , flt-msg stop
+
+  -- The rule in use holds here, for both parties (an instance of Y-2).
+  -- Ledger Y-12.
+  in-use : (grade↾ₐ 0 G κ ≡ lgrade (aview 0 G κ)) × (grade↾ₐ 1 G κ ≡ lgrade (aview 1 G κ))
+  in-use = akcut-loss 0 G κ (fst κ-world) (fst (snd κ-world))
+         , akcut-loss 1 G κ (fst κ-world) (snd (snd κ-world))
+
+  -- Charging at send overcharges the waiting receiver.
+  -- Ledger Y-12.
+  at-send-breaks : ¬ (grade↾-at-send 1 G κ ≡ lgrade (aview 1 G κ))
+  at-send-breaks e = g≢𝟙 (trans (sym (IsSeqMonoid.unitʳ seq g)) e)
+
+  -- Charging at receipt undercharges the sender.
+  -- Ledger Y-12.
+  at-receipt-breaks : ¬ (grade↾-at-receipt 0 G κ ≡ lgrade (aview 0 G κ))
+  at-receipt-breaks e =
+    g≢𝟙 (sym (trans (sym (IsSeqMonoid.unitˡ seq 𝟙)) (trans e (IsSeqMonoid.unitʳ seq g))))
