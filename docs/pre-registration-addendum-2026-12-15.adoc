@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Pre-registration addendum — 2026-12-15 (ladder increment I3b: queues as data)
+:revdate: 2026-12-15
+
+This addendum fixes the claims of the second asynchrony increment before
+they are proved. It answers a hand-off brief from typed-wasm (its proof
+item 5), which asked for asynchronous K-CUT-LOSS with per-channel FIFO
+queues (items A1 to A5). It is committed on its branch ahead of the proof
+commits, in the same working session. That is a short lag, not a
+long-standing pre-registration, and it is recorded as such.
+
+== What already exists, and is not re-claimed
+
+The brief was written against commit edb784a, which predates I3a
+(2026-10-19). On main, I3a already proves:
+
+* A2's core: asynchronous K-CUT-LOSS (Y-2, `Async.akcut-loss`), with the
+  accounting fixed in the 2026-10-19 addendum.
+* A3's core: synchronous cuts are exactly the settled asynchronous cuts, and
+  embedding preserves the restricted grade (Y-1).
+* A4's core: Y-2 at Loss, MaxPlus and HWM (`Instances.akcut-loss-*`).
+
+These statements are not changed. K-1 to K-7 and Y-1 to Y-8 are not
+changed.
+
+== The model, fixed before proving
+
+* *Runs.* An asynchronous cut covers both branches of every choice. A
+  *run* picks one branch at each choice inside the cut.
+* *Channel log.* Along a run, the log of the ordered channel (s, r) lists
+  every interaction from s to r in the cut, messages and selections alike,
+  in order, each marked delivered or in flight with its grade.
+* *Queues as data.* On a channel: `sent` is every grade in the log,
+  `received` the delivered ones, `queue` the in-flight ones, each in order.
+
+== Claims, each with its falsifier
+
+Y-9:: *FIFO.* For every causal cut consistent for r, along every run, every
+channel into r has a log of the form delivered* then in-flight*.
+_Falsifier:_ such a cut and run whose log has a delivered entry after an
+in-flight one (an overtaking message).
+Y-10:: *Receipts match sends, in order.* Under the hypotheses of Y-9, on
+every channel `sent ≡ received ++ queue`. So every receive has its send,
+and the queue is the in-flight suffix of what was sent. _Falsifier:_ a
+channel where the received sequence is not a prefix of the sent one.
+Y-11:: *Empty queues are synchronous (A3 restated on queues).* A cut is
+settled exactly when every channel's queue is empty along every run. With
+all queues empty, p's asynchronous restricted grade is the synchronous
+restricted grade of the completion, so Y-2 is K-1 there. _Falsifier:_ a
+cut with all queues empty that is not settled, or whose grade differs.
+Y-12:: *The charging rule is forced (A2).* An in-flight interaction is
+charged to its sender, at send, and to nobody else. Each of the two other
+readings breaks Y-2, by an explicit counterexample: charging the receiver
+at send too (the completion's grade), and charging the sender only at
+receipt. _Falsifier:_ a proof that either alternative also satisfies Y-2.
+Y-13:: *The prefix model does not cover independent timelines.* The brief's
+A1 lets every party's timeline be cut independently. Predicted: some
+family of local cuts, matching every receive with its send and FIFO on
+every channel, is not the projection of any asynchronous cut, because cuts
+here are prefixes of the global type. Predicted further that the same
+family is a projection once two independent interactions are swapped
+(Swap.agda). _Falsifier:_ an asynchronous cut that projects to the family.
+Y-14:: *Rejections (A5).* An overtaking cut is refused as non-causal, and a
+receive without its send is refused because no cut projects to it.
+Expected-rejection fixtures, K-7 style.
+
+== Scope
+
+* Y-9 to Y-12 are parametric in the resource algebra and are instantiated
+  at Loss, MaxPlus and HWM. Y-12's counterexamples are concrete, at MaxPlus.
+* Y-13 is a counterexample, not a general theorem. The general statement
+  is that every FIFO, send-matched family of local cuts is the projection
+  of an asynchronous cut of some reordering of G by swaps of independent
+  interactions. With it, Y-2 would extend to independent timelines. It is
+  *not attempted here* and stays OPEN.
+* Unchanged: no recursion, no full merge, no delegation. No Rocq or Lean
+  leg exists for any row of this repository; none is added here.
