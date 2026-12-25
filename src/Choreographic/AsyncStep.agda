@@ -104,6 +104,7 @@ no-loss (choice _ _ _ _ _) () _
 
 -- AS-4.  The state where `Step` refuses party 0's send (Progress D-4) lets
 -- 0 send here: 0 takes part in nothing earlier.
+-- Ledger AS-4, AS-7.
 blocked-sends : AStep 0 (emb blocked) (msg 2 1 𝟙 (flt 0 1 𝟙 end))
 blocked-sends = under-msg (λ ()) (λ ()) send
 
