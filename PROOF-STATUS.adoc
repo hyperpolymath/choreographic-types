@@ -523,6 +523,19 @@ Checked on Agda 2.8.0 with the gate's flags.
 Not claimed: the converse of AF-2 for every reachable state (that a
 synchronously reachable flush forces `Ready`); AF-3 shows it at one state.
 
+== Confluence of asynchronous runs (AsyncConfluence.agda)
+
+For `AStep` as defined (choice has no rule, so a choice-headed tail is a
+normal form). Checked on Agda 2.8.0 with the gate's flags.
+
+[cols="1,3,1",options="header"]
+|===
+| ID | Claim | Status
+| AC-1 | A party has at most one step from a state | PROVEN (`AsyncConfluence.deterministic`)
+| AC-2 | *Confluence.* Two runs from one state, to B and to C, are continued by runs to a common D. From AS-6 and AC-1 by tiling; termination is not used, so Newman's lemma is not needed | PROVEN (`AsyncConfluence.confluence`)
+| AC-3 | *Unique normal form.* Two states without steps reached from one state are equal; every maximal run from A ends at `norm A`, which is `end` or A's first unresolved choice | PROVEN (`AsyncConfluence.normal-unique`, `maximal-run`)
+|===
+
 == Worked protocol (Instances.agda, computed)
 
 Client 0, broker 1, server 2: `0→1:a . 1→2:b . 0→2 chooses {2→1:c | 2→1:c}`.
