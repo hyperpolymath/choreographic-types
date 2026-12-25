@@ -467,10 +467,12 @@ module); not yet run on the pinned 2.6.4.3 or through `scripts/check.sh`.
 | AS-3 | *No message is lost.* A choice-free state with no step left is `end`, and has nothing in flight | PROVEN (`AsyncStep.stuck-end`, `no-loss`)
 | AS-4 | The D-4 state `2 → 1 . 0 → 1` moves: party 0 sends, giving `2 → 1 . (0 → 1 in flight)` | PROVEN (`AsyncStep.blocked-sends`)
 | AS-5 | *Termination, and every run has the same length.* Each step lowers a measure (2 per unsent interaction, 1 per message in flight) by exactly one and keeps a state choice-free; every choice-free state has a run to `end`; every run to `end` from A has exactly `size A` steps, which from `emb G` is twice the number of messages of G | PROVEN (`AsyncStep.step-size`, `step-cf`, `to-end`, `run-length`, `size-emb`)
+| AS-6 | *One-step diamond.* If parties p ≢ q both step from A, to B and to C, there is a D with q stepping from B to D and p stepping from C to D. Holds for every state, not only choice-free ones | PROVEN (`AsyncStep.diamond`)
 |===
 
 Not claimed: the converse of AS-1 (that every asynchronous run is a
-reordering of a synchronous one), confluence, any link between `AState` and
+reordering of a synchronous one; AS-6 is the one-step diamond only, and
+confluence of whole runs is not derived from it here), any link between `AState` and
 the cut model (`ACut`, `AsyncQueue.log`), queues as separate data, or
 anything for choice. Those are OPEN. AS-2 is nearly structural: the head
 interaction of a choice-free state can always act.

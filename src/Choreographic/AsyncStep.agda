@@ -12,7 +12,7 @@
 -- an earlier message in flight blocks only its receiver.  So a channel is
 -- received in order.  Choice is carried but, as in `Operational.Step`, has
 -- no rule; the results below are for the choice-free fragment.
--- Ledger AS-1 to AS-5.
+-- Ledger AS-1 to AS-6.
 open import ResourceAlgebra.Core
 
 module Choreographic.AsyncStep (R : ResourceAlgebra) where
@@ -170,3 +170,50 @@ size-emb : ∀ G → size (emb G) ≡ twice (msgs G)
 size-emb end                = refl
 size-emb (msg _ _ _ G)      = cong (λ n → suc (suc n)) (size-emb G)
 size-emb (choice _ _ _ _ _) = refl
+
+absurd : {X : Set} → ⊥ → X
+absurd ()
+
+-- Steps out of a state, read off the state's head.
+data InvMsg (p s r : Party) (g : Grade) (A : AState) : AState → Set where
+  i-send  : p ≡ s → InvMsg p s r g A (flt s r g A)
+  i-under : ∀ {B} → p ≢ s → p ≢ r → AStep p A B → InvMsg p s r g A (msg s r g B)
+
+data InvFlt (p s r : Party) (g : Grade) (A : AState) : AState → Set where
+  i-recv  : p ≡ r → InvFlt p s r g A A
+  i-under : ∀ {B} → p ≢ r → AStep p A B → InvFlt p s r g A (flt s r g B)
+
+Inv : Party → AState → AState → Set
+Inv p end                B = ⊥
+Inv p (msg s r g A)      B = InvMsg p s r g A B
+Inv p (flt s r g A)      B = InvFlt p s r g A B
+Inv p (choice _ _ _ _ _) B = ⊥
+
+inv : ∀ {p A B} → AStep p A B → Inv p A B
+inv send              = i-send refl
+inv recv              = i-recv refl
+inv (under-msg m n a) = i-under m n a
+inv (under-flt n a)   = i-under n a
+
+Join : Party → Party → AState → AState → Set
+Join p q B C = Σ AState (λ D → Σ (AStep q B D) (λ _ → AStep p C D))
+
+dia : ∀ A {p q B C} → p ≢ q → Inv p A B → Inv q A C → Join p q B C
+dia end ne () _
+dia (choice _ _ _ _ _) ne () _
+dia (msg s r g A) ne (i-send e)      (i-send e')       = absurd (ne (trans e (sym e')))
+dia (msg s r g A) ne (i-send refl)   (i-under _ n b)   = _ , (under-flt n b , send)
+dia (msg s r g A) ne (i-under _ n a) (i-send refl)     = _ , (send , under-flt n a)
+dia (msg s r g A) ne (i-under m n a) (i-under m' n' b) with dia A ne (inv a) (inv b)
+... | D , (b' , a') = _ , (under-msg m' n' b' , under-msg m n a')
+dia (flt s r g A) ne (i-recv e)      (i-recv e')       = absurd (ne (trans e (sym e')))
+dia (flt s r g A) ne (i-recv refl)   (i-under _ b)     = _ , (b , recv)
+dia (flt s r g A) ne (i-under _ a)   (i-recv refl)     = _ , (recv , a)
+dia (flt s r g A) ne (i-under n a)   (i-under n' b)    with dia A ne (inv a) (inv b)
+... | D , (b' , a') = _ , (under-flt n' b' , under-flt n a')
+
+-- One-step diamond: steps of two different parties from the same state
+-- are joined by one step each, in the other order.
+-- Ledger AS-6.
+diamond : ∀ {p q A B C} → p ≢ q → AStep p A B → AStep q A C → Join p q B C
+diamond {A = A} ne a b = dia A ne (inv a) (inv b)
