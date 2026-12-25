@@ -330,3 +330,237 @@ forward : ∀ {p A B} → AStep p A B → Sound A → QStep (cfg A) (cfg B)
 forward {p} {A} {B} a so with eff a so
 ... | sent {r} {g} (send-eff la lo qa qo) = q-send p r g (localOf p B) la refl lo qa qo
 ... | rcvd {s} {g} (recv-eff la lo qa qo) = q-recv s p g (localOf p B) la refl lo qa qo
+
+----------------------------------------------------------------------
+-- The other direction, on choice-free states.
+
+peer : Local → Party
+peer end              = zero
+peer (send q _ _)     = q
+peer (recv q _ _)     = q
+peer (select q _ _ _) = q
+peer (branch q _ _ _) = q
+
+lab : Local → Grade
+lab end              = 𝟙
+lab (send _ g _)     = g
+lab (recv _ g _)     = g
+lab (select _ g _ _) = g
+lab (branch _ g _ _) = g
+
+rest : Local → Local
+rest end              = end
+rest (send _ _ L)     = L
+rest (recv _ _ L)     = L
+rest (select _ _ L _) = L
+rest (branch _ _ L _) = L
+
+tl : List Grade → List Grade
+tl []      = []
+tl (_ ∷ q) = q
+
+nil≢cons : ∀ {h : Grade} {q} → [] ≡ h ∷ q → ⊥
+nil≢cons ()
+
+send≢recv : ∀ {r g L s h M} → send r g L ≡ recv s h M → ⊥
+send≢recv ()
+
+-- A party whose local type is headed by a send can send.
+se-msg : ∀ {s s' r' g' A r g L} (ρ : Role s s' r')
+       → proj-msg ρ g' (localOf s A) ≡ send r g L
+       → (localOf s A ≡ send r g L → Σ AState (AStep s A))
+       → Σ AState (AStep s (msg s' r' g' A))
+se-msg {A = A} {r} {g} {L} (sender e) q ih =
+  subst (λ z → Σ AState (AStep z (msg _ _ _ A))) (sym e) (_ , send)
+se-msg (receiver _ _) () ih
+se-msg (outside m n)  q  ih with ih q
+... | B , a = _ , under-msg m n a
+
+se-flt : ∀ {s s' r' g' A r g L} (d : Dec (s ≡ r'))
+       → fr d s' g' (localOf s A) ≡ send r g L
+       → (localOf s A ≡ send r g L → Σ AState (AStep s A))
+       → Σ AState (AStep s (flt s' r' g' A))
+se-flt (yes _) () ih
+se-flt (no n)  q  ih with ih q
+... | B , a = _ , under-flt n a
+
+-- Ledger AQ-3.
+send-enabled : ∀ A {s r g L} → ChoiceFreeₐ A → localOf s A ≡ send r g L → Σ AState (AStep s A)
+send-enabled end                    cf ()
+send-enabled (msg s' r' g' A)   {s} cf q = se-msg (role s s' r') q (send-enabled A cf)
+send-enabled (flt s' r' g' A)   {s} cf q = se-flt (s ≟ r') q (send-enabled A cf)
+send-enabled (choice _ _ _ _ _)     () q
+
+-- A party whose local type is headed by a receive, with a message waiting
+-- in that queue, can receive.
+re-msg : ∀ {r s' r' g' A s g L h q} (ρ : Role r s' r')
+       → proj-msg ρ g' (localOf r A) ≡ recv s g L
+       → queueOf s r A ≡ h ∷ q
+       → Clear s' r' A
+       → (localOf r A ≡ recv s g L → queueOf s r A ≡ h ∷ q → Σ AState (AStep r A))
+       → Σ AState (AStep r (msg s' r' g' A))
+re-msg (sender _) () qq c ih
+re-msg {r} {s'} {r'} {A = A} (receiver _ _) lq qq c ih =
+  absurdq (nil≢cons (trans (sym (subst (λ z → queueOf z r A ≡ []) (cong peer lq)
+                                       (clear-queue s' r' r A c))) qq))
+re-msg (outside m n) lq qq c ih with ih lq qq
+... | B , a = _ , under-msg m n a
+
+re-flt : ∀ {r s' r' g' A s g L h q} (d : Dec (r ≡ r'))
+       → fr d s' g' (localOf r A) ≡ recv s g L
+       → onCh (s ≟ s') (r ≟ r') g' (queueOf s r A) ≡ h ∷ q
+       → (localOf r A ≡ recv s g L → queueOf s r A ≡ h ∷ q → Σ AState (AStep r A))
+       → Σ AState (AStep r (flt s' r' g' A))
+re-flt {A = A} (yes e) lq qq ih =
+  subst (λ z → Σ AState (AStep z (flt _ _ _ A))) (sym e) (_ , recv)
+re-flt {r} {s'} {r'} {g'} {A} {s} (no n) lq qq ih
+  with ih lq (trans (sym (onCh-miss (s ≟ s') (r ≟ r') g' (queueOf s r A) (λ e → n (snd e)))) qq)
+... | B , a = _ , under-flt n a
+
+-- Ledger AQ-3.
+recv-enabled : ∀ A {s r g L h q} → ChoiceFreeₐ A → Sound A
+             → localOf r A ≡ recv s g L → queueOf s r A ≡ h ∷ q → Σ AState (AStep r A)
+recv-enabled end                          cf so () qq
+recv-enabled (msg s' r' g' A) {r = r}     cf (_ , (c , so)) lq qq =
+  re-msg (role r s' r') lq qq c (recv-enabled A cf so)
+recv-enabled (flt s' r' g' A) {r = r}     cf so lq qq =
+  re-flt (r ≟ r') lq qq (recv-enabled A cf so)
+recv-enabled (choice _ _ _ _ _)           () so lq qq
+
+-- Every queue step out of the configuration of a sound, choice-free state
+-- is a step of the marked global type, to a state with that configuration.
+back-send : ∀ {A B C' s r g L} → SendEff s r g A B
+          → loc C' s ≡ L
+          → localOf s A ≡ send r g L
+          → (∀ x → x ≢ s → loc C' x ≡ localOf x A)
+          → que C' s r ≡ queueOf s r A ++ (g ∷ [])
+          → (∀ x y → ¬ Same x y s r → que C' x y ≡ queueOf x y A)
+          → C' ≈ cfg B
+back-send {A} {B} {C'} {s} {r} {g} {L} (send-eff la lo qa qo) l' lq others q' qothers =
+  agree locs ques
+  where
+  at-s : loc C' s ≡ localOf s B
+  at-s = trans l' (cong rest (trans (sym lq) la))
+  loc-dec : ∀ x → Dec (x ≡ s) → loc C' x ≡ localOf x B
+  loc-dec x (yes e) = subst (λ z → loc C' z ≡ localOf z B) (sym e) at-s
+  loc-dec x (no n)  = trans (others x n) (sym (lo x n))
+  locs : ∀ x → loc C' x ≡ localOf x B
+  locs x = loc-dec x (x ≟ s)
+  at-sr : que C' s r ≡ queueOf s r B
+  at-sr = trans q' (sym qa)
+  que-dec : ∀ x y → Dec (x ≡ s) → Dec (y ≡ r) → que C' x y ≡ queueOf x y B
+  que-dec x y (yes e) (yes e') =
+    subst (λ z → que C' z y ≡ queueOf z y B) (sym e)
+          (subst (λ z → que C' s z ≡ queueOf s z B) (sym e') at-sr)
+  que-dec x y (yes _) (no n)   = trans (qothers x y (λ e → n (snd e))) (sym (qo x y (λ e → n (snd e))))
+  que-dec x y (no n)  (yes _)  = trans (qothers x y (λ e → n (fst e))) (sym (qo x y (λ e → n (fst e))))
+  que-dec x y (no n)  (no _)   = trans (qothers x y (λ e → n (fst e))) (sym (qo x y (λ e → n (fst e))))
+  ques : ∀ x y → que C' x y ≡ queueOf x y B
+  ques x y = que-dec x y (x ≟ s) (y ≟ r)
+
+back-recv : ∀ {A B C' s r g L} → RecvEff s r g A B
+          → loc C' r ≡ L
+          → localOf r A ≡ recv s g L
+          → (∀ x → x ≢ r → loc C' x ≡ localOf x A)
+          → queueOf s r A ≡ g ∷ que C' s r
+          → (∀ x y → ¬ Same x y s r → que C' x y ≡ queueOf x y A)
+          → C' ≈ cfg B
+back-recv {A} {B} {C'} {s} {r} {g} {L} (recv-eff la lo qa qo) l' lq others q' qothers =
+  agree locs ques
+  where
+  at-r : loc C' r ≡ localOf r B
+  at-r = trans l' (cong rest (trans (sym lq) la))
+  loc-dec : ∀ x → Dec (x ≡ r) → loc C' x ≡ localOf x B
+  loc-dec x (yes e) = subst (λ z → loc C' z ≡ localOf z B) (sym e) at-r
+  loc-dec x (no n)  = trans (others x n) (sym (lo x n))
+  locs : ∀ x → loc C' x ≡ localOf x B
+  locs x = loc-dec x (x ≟ r)
+  at-sr : que C' s r ≡ queueOf s r B
+  at-sr = cong tl (trans (sym q') qa)
+  que-dec : ∀ x y → Dec (x ≡ s) → Dec (y ≡ r) → que C' x y ≡ queueOf x y B
+  que-dec x y (yes e) (yes e') =
+    subst (λ z → que C' z y ≡ queueOf z y B) (sym e)
+          (subst (λ z → que C' s z ≡ queueOf s z B) (sym e') at-sr)
+  que-dec x y (yes _) (no n)   = trans (qothers x y (λ e → n (snd e))) (sym (qo x y (λ e → n (snd e))))
+  que-dec x y (no n)  (yes _)  = trans (qothers x y (λ e → n (fst e))) (sym (qo x y (λ e → n (fst e))))
+  que-dec x y (no n)  (no _)   = trans (qothers x y (λ e → n (fst e))) (sym (qo x y (λ e → n (fst e))))
+  ques : ∀ x y → que C' x y ≡ queueOf x y B
+  ques x y = que-dec x y (x ≟ s) (y ≟ r)
+
+Matched : AState → Config → Set
+Matched A C' = Σ Party (λ p → Σ AState (λ B → AStep p A B × (C' ≈ cfg B)))
+
+-- The effect of the step found is the effect the queue step asked for.
+as-send : ∀ {s A B r g L} → Eff s A B → localOf s A ≡ send r g L → SendEff s r g A B
+as-send {s} {A} {B} {r} {g} (sent {r'} {g'} e) lq =
+  subst (λ z → SendEff s z g A B) (sym (cong peer (trans (sym lq) (SendEff.loc-act e))))
+        (subst (λ z → SendEff s r' z A B) (sym (cong lab (trans (sym lq) (SendEff.loc-act e)))) e)
+as-send (rcvd e) lq = absurdq (send≢recv (trans (sym lq) (RecvEff.loc-act e)))
+
+as-recv : ∀ {r A B s g L} → Eff r A B → localOf r A ≡ recv s g L → RecvEff s r g A B
+as-recv {r} {A} {B} {s} {g} (rcvd {s'} {g'} e) lq =
+  subst (λ z → RecvEff z r g A B) (sym (cong peer (trans (sym lq) (RecvEff.loc-act e))))
+        (subst (λ z → RecvEff s' r z A B) (sym (cong lab (trans (sym lq) (RecvEff.loc-act e)))) e)
+as-recv (sent e) lq = absurdq (send≢recv (trans (sym (SendEff.loc-act e)) lq))
+
+-- Ledger AQ-4.
+backward : ∀ A {C'} → ChoiceFreeₐ A → Sound A → QStep (cfg A) C' → Matched A C'
+backward A cf so (q-send s r g L lq l' others q' qothers) with send-enabled A cf lq
+... | B , a = s , (B , (a , back-send (as-send (eff a so) lq) l' lq others q' qothers))
+backward A cf so (q-recv s r g L lq l' others q' qothers) with recv-enabled A cf so lq q'
+... | B , a = r , (B , (a , back-recv (as-recv (eff a so) lq) l' lq others q' qothers))
+
+----------------------------------------------------------------------
+-- Where the correspondence stops: an unresolved choice.
+--
+-- In `0 → 1 chooses { 2 → 3 | 2 → 3 }` party 2 is told nothing and has the
+-- same local type in both branches, `send 3`.  The queue semantics lets it
+-- send at once; `AStep` has no rule under a choice.
+-- Ledger AQ-5.
+gap : AState
+gap = choice 0 1 𝟙 (msg 2 3 𝟙 end) (msg 2 3 𝟙 end)
+
+-- Ledger AQ-5.
+gap-ready : localOf 2 gap ≡ send 3 𝟙 end
+gap-ready = refl
+
+-- Ledger AQ-5.
+gap-stuck : ∀ {p B} → ¬ AStep p gap B
+gap-stuck a = inv a
+
+-- So `backward` needs its choice-free hypothesis: the queue step of party
+-- 2 out of `cfg gap` is matched by no `AStep`.
+gap-loc : ∀ {x} → Dec (x ≡ 2) → Party → Local
+gap-loc (yes _) x = end
+gap-loc (no _)  x = localOf x gap
+
+gap-que : ∀ {x y} → Dec (x ≡ 2) → Dec (y ≡ 3) → List Grade
+gap-que (yes _) (yes _) = 𝟙 ∷ []
+gap-que (yes _) (no _)  = []
+gap-que (no _)  (yes _) = []
+gap-que (no _)  (no _)  = []
+
+gap-next : Config
+gap-next = config (λ x → gap-loc (x ≟ 2) x) (λ x y → gap-que (x ≟ 2) (y ≟ 3))
+
+gap-loc-other : ∀ {x} (d : Dec (x ≡ 2)) → x ≢ 2 → gap-loc d x ≡ localOf x gap
+gap-loc-other (yes e) n = absurdq (n e)
+gap-loc-other (no _)  n = refl
+
+gap-que-other : ∀ {x y} (d : Dec (x ≡ 2)) (d' : Dec (y ≡ 3)) → ¬ Same x y 2 3 → gap-que d d' ≡ []
+gap-que-other (yes e) (yes e') n = absurdq (n (e , e'))
+gap-que-other (yes _) (no _)   n = refl
+gap-que-other (no _)  (yes _)  n = refl
+gap-que-other (no _)  (no _)   n = refl
+
+-- Ledger AQ-5.
+gap-qstep : QStep (cfg gap) gap-next
+gap-qstep = q-send 2 3 𝟙 end refl refl
+                   (λ x n → gap-loc-other (x ≟ 2) n)
+                   refl
+                   (λ x y n → gap-que-other (x ≟ 2) (y ≟ 3) n)
+
+-- Ledger AQ-5.
+choice-gap : ¬ (∀ A {C'} → Sound A → QStep (cfg A) C' → Matched A C')
+choice-gap f with f gap tt gap-qstep
+... | p , (B , (a , _)) = gap-stuck a

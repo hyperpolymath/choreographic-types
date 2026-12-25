@@ -478,6 +478,33 @@ the cut model (`ACut`, `AsyncQueue.log`), queues as separate data, or
 anything for choice. Those are OPEN. AS-2 is nearly structural: the head
 interaction of a choice-free state can always act.
 
+== Queue semantics and the marked global types (AsyncQueueSem.agda)
+
+The per-channel queue semantics as separate data: a configuration is a
+local type per party and a first-in-first-out queue per ordered pair of
+parties (`Config`, `QStep`); a send appends to the sender's queue to its
+peer, a receive takes the front of the queue from its peer. `cfg A` reads a
+marked global type as a configuration. Configurations are functions, so
+agreement (`≈`) and "unchanged elsewhere" are pointwise. `Sound A`: no
+self-message, and no message in flight whose sender takes part in an earlier
+unsent interaction. Checked on Agda 2.8.0 with the gate's flags.
+
+[cols="1,3,1",options="header"]
+|===
+| ID | Claim | Status
+| AQ-1 | `Sound` holds of `emb G` for well-formed G and is kept by every `AStep` | PROVEN (`AsyncQueueSem.sound-emb`, `sound-step`)
+| AQ-2 | *Forward.* Every `AStep` from a sound state A to B is a queue step from `cfg A` to `cfg B` | PROVEN (`AsyncQueueSem.eff`, `forward`)
+| AQ-3 | On a choice-free state, a party whose local type is send-headed can step; on a sound choice-free state, a party whose local type is `recv s` with the queue (s, itself) non-empty can step | PROVEN (`AsyncQueueSem.send-enabled`, `recv-enabled`)
+| AQ-4 | *Backward.* Every queue step from `cfg A`, A sound and choice-free, to C' is matched by an `AStep` from A to some B with C' ≈ `cfg B` | PROVEN (`AsyncQueueSem.backward`)
+| AQ-5 | *The choice-free hypothesis of AQ-4 is needed.* In `0 → 1 chooses { 2 → 3 \| 2 → 3 }` party 2's local type is `send 3`; the queue semantics lets it send, and no `AStep` exists | PROVEN (`AsyncQueueSem.choice-gap`, with `gap-ready`, `gap-stuck`, `gap-qstep`)
+|===
+
+Reading: on the choice-free fragment the marking is the queue semantics, in
+both directions, one step at a time. In neither can a receiver skip an
+earlier message addressed to it. Not claimed: anything about runs of the
+queue semantics that do not start at some `cfg A`; a queue semantics with
+`select` and `branch` steps.
+
 == Worked protocol (Instances.agda, computed)
 
 Client 0, broker 1, server 2: `0→1:a . 1→2:b . 0→2 chooses {2→1:c | 2→1:c}`.

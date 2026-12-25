@@ -11,6 +11,7 @@ import Choreographic.Swap               -- (parametric; instantiated in Instance
 import Choreographic.Operational        -- (parametric; instantiated in Instances.GradeNotStateInvariant)
 import Choreographic.Progress           -- (parametric; progress of Step and its limit at choice)
 import Choreographic.AsyncStep          -- (parametric; send and receive as separate steps)
+import Choreographic.AsyncQueueSem      -- (parametric; per-channel queue semantics and its relation to AsyncStep)
 import Choreographic.Async              -- (parametric; instantiated in Instances, with AsyncKnowledge
 import Choreographic.AsyncKnowledge     --  and AsyncBound)
 import Choreographic.AsyncBound
