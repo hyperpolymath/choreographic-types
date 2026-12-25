@@ -225,9 +225,15 @@ diamond {A = A} ne a b = dia A ne (inv a) (inv b)
 -- `flush` receives every message in flight.  After party 0's early send
 -- (`blocked-sends`) the flushed state is `2 → 1`, with `0 → 1` done.  The
 -- synchronous `Step` never gets there from `2 → 1 . 0 → 1`: it must do
--- `2 → 1` first.  So asynchrony does add an outcome, in the sense of
--- states reached; the two messages into party 1 are received out of the
--- global order.
+-- `2 → 1` first.
+--
+-- Correction (2026-12-25): `flush` is not a run of `AStep`.  In that state
+-- party 1 cannot receive the message from 0 (`receiver-waits` below): an
+-- earlier unsent interaction blocks its receiver.  So the relation does not
+-- let 1 receive out of the global order; it is `flush` that delivers a
+-- message its receiver is not ready for.  What AS-7 shows is that the
+-- state with `0 → 1` in flight and `2 → 1` unsent has no synchronous
+-- counterpart obtained by flushing.
 flush : AState → Global
 flush end                  = end
 flush (msg s r g A)        = msg s r g (flush A)
@@ -295,3 +301,14 @@ flush-unreachable zero q = two≢zero (sym (cong tag q))
 flush-unreachable (suc zero) (_ , (_ , (st , q))) = one (sinv st) (cong tag q)
 flush-unreachable (suc (suc n)) (_ , (_ , (st , (_ , (_ , (st' , rest)))))) with pos n rest
 ... | k , q = three (trans (step-msgs st) (cong suc (trans (step-msgs st') (cong suc q))))
+
+-- In the AS-7 state party 1 has no step: it must wait for `2 → 1`.
+-- Ledger AS-7.
+receiver-waits : ∀ {B} → ¬ AStep 1 (msg 2 1 𝟙 (flt 0 1 𝟙 end)) B
+receiver-waits a = waits (inv a)
+  where
+  one≢two : 1 ≡ 2 → ⊥
+  one≢two ()
+  waits : ∀ {B} → InvMsg 1 2 1 𝟙 (flt 0 1 𝟙 end) B → ⊥
+  waits (i-send e)      = one≢two e
+  waits (i-under _ n _) = n refl
