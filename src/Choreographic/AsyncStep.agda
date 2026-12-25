@@ -95,6 +95,7 @@ stuck-end (flt s r g A)      _  ns = ⊥-elim′ (ns (r , (_ , recv)))
         ⊥-elim′ ()
 stuck-end (choice _ _ _ _ _) () _
 
+-- Ledger AS-3.
 no-loss : ∀ A → ChoiceFreeₐ A → ¬ CanAStep A → ¬ InFlight A
 no-loss end                _  _  ()
 no-loss (msg s r g A)      _  ns _ = ns (s , (_ , send))

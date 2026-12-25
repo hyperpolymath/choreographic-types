@@ -447,9 +447,31 @@ the pinned 2.6.4.3 or through `scripts/check.sh`.
 
 Not claimed: that choreographies with choice deadlock in an intended
 semantics. D-3 says the checked step relation does not cover choice, so no
-deadlock-freedom statement for the full `Global` follows from it. Progress
-for an asynchronous step relation (sends and receipts as separate steps over
-`ACut`) is OPEN: no such relation is defined yet.
+deadlock-freedom statement for the full `Global` follows from it.
+
+== Asynchronous step (AsyncStep.agda)
+
+A state is a global type with some interactions marked sent and not yet
+received (`flt`); the marks from s to r, front to back, are the queue of the
+channel (s, r). Sending and receiving are separate steps. An earlier unsent
+interaction blocks its sender and its receiver; an earlier message in flight
+blocks only its receiver. Choice has no rule; AS-2 and AS-3 are for the
+choice-free fragment. Checked on Agda 2.8.0 with the gate's flags (single
+module); not yet run on the pinned 2.6.4.3 or through `scripts/check.sh`.
+
+[cols="1,3,1",options="header"]
+|===
+| ID | Claim | Status
+| AS-1 | Every `Operational.Step` from G to t by event e is matched by a send by `src e` followed by a receive by `dst e`, from `emb G` to `emb t` | PROVEN (`AsyncStep.sync-async`)
+| AS-2 | *Progress.* A choice-free state is `end` or can step; in particular a state with a message in flight can step | PROVEN (`AsyncStep.progress`)
+| AS-3 | *No message is lost.* A choice-free state with no step left is `end`, and has nothing in flight | PROVEN (`AsyncStep.stuck-end`, `no-loss`)
+| AS-4 | The D-4 state `2 → 1 . 0 → 1` moves: party 0 sends, giving `2 → 1 . (0 → 1 in flight)` | PROVEN (`AsyncStep.blocked-sends`)
+|===
+
+Not claimed: the converse of AS-1 (that every asynchronous run is a
+reordering of a synchronous one), confluence, any link between `AState` and
+the cut model (`ACut`, `AsyncQueue.log`), queues as separate data, or
+anything for choice. Those are OPEN.
 
 == Worked protocol (Instances.agda, computed)
 

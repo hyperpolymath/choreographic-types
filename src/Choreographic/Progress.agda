@@ -43,6 +43,7 @@ msg-progress s r g G = (s ⇒ r ⟨ g ⟩) , (G , fire)
 end-stuck : ¬ CanStep end
 end-stuck (_ , (_ , ()))
 
+-- Ledger D-2.
 choice-stuck : ∀ {s r g G₁ G₂} → ¬ CanStep (choice s r g G₁ G₂)
 choice-stuck (_ , (_ , ()))
 
@@ -50,6 +51,7 @@ choice-stuck (_ , (_ , ()))
 stuck : Global
 stuck = choice 0 1 𝟙 end end
 
+-- Ledger D-3.
 stuck-wf : WellFormed stuck
 stuck-wf = choice (λ ()) end end
 
@@ -58,6 +60,7 @@ merge-refl p (sender _)     G = tt
 merge-refl p (receiver _ _) G = tt
 merge-refl p (outside _ _)  G = refl
 
+-- Ledger D-3.
 stuck-projectable : ∀ p → Projectable p stuck
 stuck-projectable p = choice end end (merge-refl p (role p 0 1) end)
 
@@ -68,6 +71,7 @@ stuck≢end ()
 DeadlockFree : Set
 DeadlockFree = ∀ G → WellFormed G → (∀ p → Projectable p G) → G ≢ end → CanStep G
 
+-- Ledger D-3.
 not-deadlock-free : ¬ DeadlockFree
 not-deadlock-free df = choice-stuck (df stuck stuck-wf stuck-projectable stuck≢end)
 
@@ -78,12 +82,14 @@ ChoiceFree end                = ⊤
 ChoiceFree (msg _ _ _ G)      = ChoiceFree G
 ChoiceFree (choice _ _ _ _ _) = ⊥
 
+-- Ledger D-1.
 choice-free-progress : ∀ G → ChoiceFree G → (G ≡ end) ⊎ CanStep G
 choice-free-progress end                _  = inj₁ refl
 choice-free-progress (msg s r g G)      _  = inj₂ (msg-progress s r g G)
 choice-free-progress (choice _ _ _ _ _) ()
 
 -- Steps stay inside the fragment, so progress holds along every run.
+-- Ledger D-1.
 step-choice-free : ∀ {e G t} → Step e G t → ChoiceFree G → ChoiceFree t
 step-choice-free fire        cf = cf
 step-choice-free (pass _ st) cf = step-choice-free st cf
@@ -104,6 +110,7 @@ blocked = msg 2 1 𝟙 (msg 0 1 𝟙 end)
 blocked-wf : WellFormed blocked
 blocked-wf = msg (λ ()) (msg (λ ()) end)
 
+-- Ledger D-4.
 sender-ready : proj 0 blocked ≡ send 1 𝟙 end
 sender-ready = refl
 
@@ -111,6 +118,7 @@ blocked-at : ¬ StepAt (0 ⇒ 1 ⟨ 𝟙 ⟩) blocked
 blocked-at (inj₁ (() , _))
 blocked-at (inj₂ d) = Disjoint.r≢r' d refl
 
+-- Ledger D-4.
 sender-blocked : ∀ {t} → ¬ Step (0 ⇒ 1 ⟨ 𝟙 ⟩) blocked t
 sender-blocked st = blocked-at (step-at st)
 
@@ -118,6 +126,7 @@ LocalSendComplete : Set
 LocalSendComplete = ∀ G s r g L → WellFormed G → proj s G ≡ send r g L
                   → Σ Global (λ t → Step (s ⇒ r ⟨ g ⟩) G t)
 
+-- Ledger D-4.
 not-local-send-complete : ¬ LocalSendComplete
 not-local-send-complete c with c blocked 0 1 𝟙 end blocked-wf refl
 ... | (_ , st) = sender-blocked st
