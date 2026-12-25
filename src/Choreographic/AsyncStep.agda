@@ -12,7 +12,7 @@
 -- an earlier message in flight blocks only its receiver.  So a channel is
 -- received in order.  Choice is carried but, as in `Operational.Step`, has
 -- no rule; the results below are for the choice-free fragment.
--- Ledger AS-1 to AS-6.
+-- Ledger AS-1 to AS-7.
 open import ResourceAlgebra.Core
 
 module Choreographic.AsyncStep (R : ResourceAlgebra) where
@@ -217,3 +217,80 @@ dia (flt s r g A) ne (i-under n a)   (i-under n' b)    with dia A ne (inv a) (in
 -- Ledger AS-6.
 diamond : ∀ {p q A B C} → p ≢ q → AStep p A B → AStep q A C → Join p q B C
 diamond {A = A} ne a b = dia A ne (inv a) (inv b)
+
+-- Receiving everything in flight does NOT always give a state the
+-- synchronous relation reaches.
+--
+-- `flush` receives every message in flight.  After party 0's early send
+-- (`blocked-sends`) the flushed state is `2 → 1`, with `0 → 1` done.  The
+-- synchronous `Step` never gets there from `2 → 1 . 0 → 1`: it must do
+-- `2 → 1` first.  So asynchrony does add an outcome, in the sense of
+-- states reached; the two messages into party 1 are received out of the
+-- global order.
+flush : AState → Global
+flush end                  = end
+flush (msg s r g A)        = msg s r g (flush A)
+flush (flt s r g A)        = flush A
+flush (choice s r g G₁ G₂) = choice s r g G₁ G₂
+
+early : Global
+early = msg 2 1 𝟙 end
+
+-- Ledger AS-7.
+flush-early : flush (msg 2 1 𝟙 (flt 0 1 𝟙 end)) ≡ early
+flush-early = refl
+
+-- Synchronous reachability in exactly n steps.
+Reach : Nat → Global → Global → Set
+Reach zero    G T = G ≡ T
+Reach (suc n) G T = Σ Event (λ e → Σ Global (λ t → Σ (Step e G t) (λ _ → Reach n t T)))
+
+step-msgs : ∀ {e G t} → Step e G t → msgs G ≡ suc (msgs t)
+step-msgs fire        = refl
+step-msgs (pass _ st) = cong suc (step-msgs st)
+
+-- The sender of a one-message state, else 0.
+tag : Global → Nat
+tag end                              = zero
+tag (msg s _ _ end)                  = s
+tag (msg _ _ _ (msg _ _ _ _))        = zero
+tag (msg _ _ _ (choice _ _ _ _ _))   = zero
+tag (choice _ _ _ _ _)               = zero
+
+data SInvMsg (e : Event) (s r : Party) (g : Grade) (G : Global) : Global → Set where
+  i-fire : src e ≡ s → dst e ≡ r → SInvMsg e s r g G G
+  i-pass : ∀ {G'} → Disjoint (src e) (dst e) s r → Step e G G' → SInvMsg e s r g G (msg s r g G')
+
+SInv : Event → Global → Global → Set
+SInv e end                t = ⊥
+SInv e (msg s r g G)      t = SInvMsg e s r g G t
+SInv e (choice _ _ _ _ _) t = ⊥
+
+sinv : ∀ {e G t} → Step e G t → SInv e G t
+sinv fire        = i-fire refl refl
+sinv (pass d st) = i-pass d st
+
+two≢zero : 2 ≡ 0 → ⊥
+two≢zero ()
+
+inner : ∀ {e t} → Disjoint (src e) (dst e) 2 1 → SInv e (msg 0 1 𝟙 end) t → ⊥
+inner d (i-fire _ e) = Disjoint.r≢r' d e
+inner d (i-pass _ st) = sinv st
+
+one : ∀ {e t} → SInv e blocked t → tag t ≡ 2 → ⊥
+one (i-fire _ _)  q = two≢zero (sym q)
+one (i-pass d st) q = inner d (sinv st)
+
+pos : ∀ n {t} → Reach n t early → Σ Nat (λ k → msgs t ≡ suc k)
+pos zero    q                = zero , cong msgs q
+pos (suc n) (_ , (_ , (st , _))) = _ , step-msgs st
+
+three : ∀ {k} → 2 ≡ suc (suc (suc k)) → ⊥
+three ()
+
+-- Ledger AS-7.
+flush-unreachable : ∀ n → ¬ Reach n blocked early
+flush-unreachable zero q = two≢zero (sym (cong tag q))
+flush-unreachable (suc zero) (_ , (_ , (st , q))) = one (sinv st) (cong tag q)
+flush-unreachable (suc (suc n)) (_ , (_ , (st , (_ , (_ , (st' , rest)))))) with pos n rest
+... | k , q = three (trans (step-msgs st) (cong suc (trans (step-msgs st') (cong suc q))))
