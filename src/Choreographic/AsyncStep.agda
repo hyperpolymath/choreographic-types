@@ -12,7 +12,7 @@
 -- an earlier message in flight blocks only its receiver.  So a channel is
 -- received in order.  Choice is carried but, as in `Operational.Step`, has
 -- no rule; the results below are for the choice-free fragment.
--- Ledger AS-1 to AS-4.
+-- Ledger AS-1 to AS-5.
 open import ResourceAlgebra.Core
 
 module Choreographic.AsyncStep (R : ResourceAlgebra) where
@@ -106,3 +106,67 @@ no-loss (choice _ _ _ _ _) () _
 -- 0 send here: 0 takes part in nothing earlier.
 blocked-sends : AStep 0 (emb blocked) (msg 2 1 𝟙 (flt 0 1 𝟙 end))
 blocked-sends = under-msg (λ ()) (λ ()) send
+
+-- Termination by a measure: 2 for each unsent interaction, 1 for each
+-- message in flight.
+size : AState → Nat
+size end                = zero
+size (msg _ _ _ A)      = suc (suc (size A))
+size (flt _ _ _ A)      = suc (size A)
+size (choice _ _ _ _ _) = zero
+
+-- Every step lowers the measure by exactly one.
+-- Ledger AS-5.
+step-size : ∀ {p A B} → AStep p A B → size A ≡ suc (size B)
+step-size send              = refl
+step-size recv              = refl
+step-size (under-msg _ _ a) = cong (λ n → suc (suc n)) (step-size a)
+step-size (under-flt _ a)   = cong suc (step-size a)
+
+-- Steps stay inside the choice-free fragment.
+-- Ledger AS-5.
+step-cf : ∀ {p A B} → AStep p A B → ChoiceFreeₐ A → ChoiceFreeₐ B
+step-cf send              cf = cf
+step-cf recv              cf = cf
+step-cf (under-msg _ _ a) cf = step-cf a cf
+step-cf (under-flt _ a)   cf = step-cf a cf
+
+-- Runs that end at `end`.
+data RunEnd : AState → Set where
+  done : RunEnd end
+  _∷_  : ∀ {p A B} → AStep p A B → RunEnd B → RunEnd A
+
+len : ∀ {A} → RunEnd A → Nat
+len done    = zero
+len (_ ∷ π) = suc (len π)
+
+-- Every choice-free state can run to `end` ...
+-- Ledger AS-5.
+to-end : ∀ A → ChoiceFreeₐ A → RunEnd A
+to-end end                _  = done
+to-end (msg s r g A)      cf = send ∷ (recv ∷ to-end A cf)
+to-end (flt s r g A)      cf = recv ∷ to-end A cf
+to-end (choice _ _ _ _ _) ()
+
+-- ... and every run to `end` has exactly `size A` steps, whatever order
+-- the parties act in.
+-- Ledger AS-5.
+run-length : ∀ {A} (π : RunEnd A) → len π ≡ size A
+run-length done    = refl
+run-length (a ∷ π) = trans (cong suc (run-length π)) (sym (step-size a))
+
+-- From a global type with n messages that is 2n steps.
+msgs : Global → Nat
+msgs end                = zero
+msgs (msg _ _ _ G)      = suc (msgs G)
+msgs (choice _ _ _ _ _) = zero
+
+twice : Nat → Nat
+twice zero    = zero
+twice (suc n) = suc (suc (twice n))
+
+-- Ledger AS-5.
+size-emb : ∀ G → size (emb G) ≡ twice (msgs G)
+size-emb end                = refl
+size-emb (msg _ _ _ G)      = cong (λ n → suc (suc n)) (size-emb G)
+size-emb (choice _ _ _ _ _) = refl
