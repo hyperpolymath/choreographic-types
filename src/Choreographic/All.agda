@@ -9,6 +9,8 @@ import Choreographic.Party
 import Choreographic.Instances          -- instantiates Global/Local/Projection/KCut/Kripke/Bound/Transport/KCutTransport
 import Choreographic.Swap               -- (parametric; instantiated in Instances.Diamond)
 import Choreographic.Operational        -- (parametric; instantiated in Instances.GradeNotStateInvariant)
+import Choreographic.Progress           -- (parametric; progress of Step and its limit at choice)
+import Choreographic.AsyncStep          -- (parametric; send and receive as separate steps)
 import Choreographic.Async              -- (parametric; instantiated in Instances, with AsyncKnowledge
 import Choreographic.AsyncKnowledge     --  and AsyncBound)
 import Choreographic.AsyncBound
