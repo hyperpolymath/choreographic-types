@@ -442,6 +442,7 @@ the pinned 2.6.4.3 or through `scripts/check.sh`.
 | D-1 | A message-headed state can step (its head fires); a choice-free state is `end` or can step, and steps keep a state choice-free | PROVEN (`Progress.msg-progress`, `choice-free-progress`, `step-choice-free`)
 | D-2 | `end` cannot step, and no choice-headed state can step: `Step` has no rule for `choice` | PROVEN (`Progress.end-stuck`, `choice-stuck`)
 | D-3 | *Deadlock freedom of `Step` over all of `Global` is false.* "Every well-formed state, projectable for every party and different from `end`, can step" is refuted by `0 → 1 chooses { end \| end }` | PROVEN (`Progress.not-deadlock-free`, with `stuck-wf`, `stuck-projectable`)
+| D-4 | *Projection is not complete for local sends.* "If a well-formed state projects to `send r g L` at s, then `s → r : g` can step" is refuted by `2 → 1 . 0 → 1`: party 0's local type is `send 1`, yet `Step` refuses `0 → 1` because the head shares the receiver. The sound direction is `Operational.step-proj` | PROVEN (`Progress.not-local-send-complete`, with `sender-ready`, `sender-blocked`)
 |===
 
 Not claimed: that choreographies with choice deadlock in an intended

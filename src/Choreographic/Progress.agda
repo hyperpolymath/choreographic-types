@@ -27,6 +27,7 @@ open import Choreographic.Party
 open import Choreographic.Global      R
 open import Choreographic.Local       R
 open import Choreographic.Projection  R
+open import Choreographic.Swap        R using (Disjoint)
 open import Choreographic.Operational R
 open ResourceAlgebra R
 
@@ -86,3 +87,37 @@ choice-free-progress (choice _ _ _ _ _) ()
 step-choice-free : ∀ {e G t} → Step e G t → ChoiceFree G → ChoiceFree t
 step-choice-free fire        cf = cf
 step-choice-free (pass _ st) cf = step-choice-free st cf
+
+-- Projection is not complete for local sends.
+--
+-- `Operational.step-proj` is the sound direction: a step of the global
+-- state shows up in every party's projection.  The converse, read from the
+-- sender's side as asynchronous sending wants it ("a party whose local type
+-- is headed by a send can fire it"), is false for `Step`.  In
+-- `2 → 1 . 0 → 1`, party 0's local type is `send 1`, it takes part in
+-- nothing earlier, and still `Step` refuses `0 → 1`: the head shares the
+-- receiver 1, so the event is neither the head nor disjoint from it.
+-- Ledger D-4.
+blocked : Global
+blocked = msg 2 1 𝟙 (msg 0 1 𝟙 end)
+
+blocked-wf : WellFormed blocked
+blocked-wf = msg (λ ()) (msg (λ ()) end)
+
+sender-ready : proj 0 blocked ≡ send 1 𝟙 end
+sender-ready = refl
+
+blocked-at : ¬ StepAt (0 ⇒ 1 ⟨ 𝟙 ⟩) blocked
+blocked-at (inj₁ (() , _))
+blocked-at (inj₂ d) = Disjoint.r≢r' d refl
+
+sender-blocked : ∀ {t} → ¬ Step (0 ⇒ 1 ⟨ 𝟙 ⟩) blocked t
+sender-blocked st = blocked-at (step-at st)
+
+LocalSendComplete : Set
+LocalSendComplete = ∀ G s r g L → WellFormed G → proj s G ≡ send r g L
+                  → Σ Global (λ t → Step (s ⇒ r ⟨ g ⟩) G t)
+
+not-local-send-complete : ¬ LocalSendComplete
+not-local-send-complete c with c blocked 0 1 𝟙 end blocked-wf refl
+... | (_ , st) = sender-blocked st
