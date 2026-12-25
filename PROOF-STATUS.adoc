@@ -505,6 +505,24 @@ earlier message addressed to it. Not claimed: anything about runs of the
 queue semantics that do not start at some `cfg A`; a queue semantics with
 `select` and `branch` steps.
 
+== Flushing, corrected (AsyncFlush.agda)
+
+`Star` is the reflexive-transitive closure of `AStep`; `Steps` that of
+`Operational.Step`. `Ready [] A`: the receiver of every message in flight in
+A takes part in no earlier unsent interaction, so it could receive now.
+Checked on Agda 2.8.0 with the gate's flags.
+
+[cols="1,3,1",options="header"]
+|===
+| ID | Claim | Status
+| AF-1 | Every state reachable from `emb G` covers G: each interaction of G is unsent, in flight or gone; the sender of one in flight or gone, and the receiver of one gone, took part in no earlier unsent interaction | PROVEN (`AsyncFlush.cover-step`, `cover-star`, `reachable-cover`)
+| AF-2 | *Corrected AS-7.* If A is reachable from `emb G` and `Ready [] A`, then G reaches `flush A` by synchronous steps. No well-formedness or choice-free hypothesis | PROVEN (`AsyncFlush.flush-run`, `flush-reachable`)
+| AF-3 | *`Ready` is needed.* Without it AF-2 is false: `2 → 1 . (0 → 1 in flight)` is reachable from `emb (2 → 1 . 0 → 1)`, is not ready, and its flush is not reached | PROVEN (`AsyncFlush.ready-needed`, with `unready-reachable`, `unready-not-ready`)
+|===
+
+Not claimed: the converse of AF-2 for every reachable state (that a
+synchronously reachable flush forces `Ready`); AF-3 shows it at one state.
+
 == Worked protocol (Instances.agda, computed)
 
 Client 0, broker 1, server 2: `0→1:a . 1→2:b . 0→2 chooses {2→1:c | 2→1:c}`.
