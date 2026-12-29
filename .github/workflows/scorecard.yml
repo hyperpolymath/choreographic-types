@@ -30,7 +30,7 @@ jobs:
     # tags as refs. gh-actions-lock v0.4.1 does not lock external reusable
     # calls, so this full SHA pin remains the caller's dependency control.
     # The repository moved owners; retain the already-reviewed commit.
-    uses: metadatastician/standards/.github/workflows/scorecard-reusable.yml@75bd5994470661a099df562d6d5ad2fe744dbd66
+    uses: metadatastician/standards/.github/workflows/scorecard-reusable.yml@de59a42e2b9ab1ea69209663a09117c4f51dfb70
     permissions:
       actions: read
       contents: read
