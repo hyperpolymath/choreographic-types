@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Cross-repo note: parties who each hold their own script
+
+Dated 2026-12-31. A direction, not a result. It changes no statement, status or
+pre-registration in this repository.
+
+K-CUT starts from one global choreography and projects it. The question noted here
+starts from the other end: each party holds its own script, every message arrives
+intact, and the scripts still differ where neither party can see it.
+
+A scratch Agda model of that case, its status and its known weaknesses are in
+https://github.com/hyperpolymath/mathesis/blob/main/docs/proposals/lost-routes-1231/README.adoc[Lost routes: a statement of direction]
+in Mathesis (parts D1 and D6). Coherence for multiparty session types (Carbone,
+Lindley, Montesi, Schürmann and Wadler, CONCUR 2016) is the prior notion it must be
+compared with first.
